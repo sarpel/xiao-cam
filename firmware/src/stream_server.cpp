@@ -4,6 +4,12 @@
 #include <ESPAsyncWebServer.h>
 #include <esp_camera.h>
 
+#include "auth_middleware.h"
+
+#include <Arduino.h>
+#include <ESPAsyncWebServer.h>
+#include <esp_camera.h>
+
 #ifndef RESPONSE_TRY_AGAIN
 #define RESPONSE_TRY_AGAIN static_cast<size_t>(-1)
 #endif
@@ -135,6 +141,30 @@ void stream_register_routes(AsyncWebServer* server) {
   }
 
   server->on("/stream", HTTP_GET, [](AsyncWebServerRequest* request) {
+    char session_token[33];
+    if (!auth::check_authentication(request, session_token, sizeof(session_token))) {
+      auth::send_unauthorized(request);
+      return;
+    }
+
+    Serial.println("[HTTP] Registering MJPEG stream response");
+
+    auto* state = new StreamChunkState();
+    request->onDisconnect([state]() { delete state; });
+    AsyncWebServerResponse* response = request->beginChunkedResponse(
+        kStreamContentType,
+        [state, request](uint8_t* buffer, size_t max_len, size_t) -> size_t {
+          return state->fill(buffer, max_len, request);
+        });
+
+    response->setCode(200);
+    response->addHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+    response->addHeader("Pragma", "no-cache");
+    response->addHeader("Connection", "close");
+    if (session_token[0] != '\0') {
+      auth::add_session_cookie(response, session_token);
+    }
+    request->send(response);
     Serial.println("[HTTP] Registering MJPEG stream response");
 
     auto* state = new StreamChunkState();

@@ -1,7 +1,6 @@
-import { exec } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { readFileSync, existsSync } from 'node:fs';
-import { execSync } from 'node:child_process';
 import { join } from 'node:path';
 import dayjs from 'dayjs';
 import type { FastifyInstance } from 'fastify';
@@ -11,11 +10,12 @@ import { healthService } from '../services/health.js';
 import { recorderService } from '../services/recorder.js';
 import { schedulerService } from '../services/scheduler.js';
 
-const execAsync = promisify(exec);
+const execFileAsync = promisify(execFile);
 
-function getDiskInfo(targetPath: string): { totalMb: number; usedMb: number; freeMb: number } {
-  const output = execSync(`df -k "${targetPath}" | tail -1`).toString().trim();
-  const parts = output.split(/\s+/);
+async function getDiskInfo(targetPath: string): Promise<{ totalMb: number; usedMb: number; freeMb: number }> {
+  const { stdout } = await execFileAsync('df', ['-k', targetPath]);
+  const line = stdout.toString().trim().split('\n').pop() ?? '';
+  const parts = line.split(/\s+/);
   const totalMb = Number(((Number(parts[1]) || 0) / 1024).toFixed(2));
   const usedMb = Number(((Number(parts[2]) || 0) / 1024).toFixed(2));
   const freeMb = Number(((Number(parts[3]) || 0) / 1024).toFixed(2));
@@ -32,7 +32,7 @@ export async function systemRoutes(app: FastifyInstance): Promise<void> {
       const go2rtc = healthService.getGo2RtcHealth();
       const recorder = recorderService.status();
       const schedules = schedulerService.list();
-      const disk = getDiskInfo(config.recordingsDir);
+      const disk = await getDiskInfo(config.recordingsDir);
 
       reply.send({
         esp32,
@@ -69,7 +69,7 @@ export async function systemRoutes(app: FastifyInstance): Promise<void> {
 
   app.post('/restart-go2rtc', async (request, reply) => {
     try {
-      await execAsync('systemctl restart go2rtc');
+      await execFileAsync('systemctl', ['restart', 'go2rtc']);
       reply.send({ ok: true });
     } catch (error) {
       request.log.error({ err: error }, 'go2rtc restart failed');

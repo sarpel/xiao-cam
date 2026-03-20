@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
-import { Schedule, schedulerApi } from '../../lib/api';
+import { ScheduleRow as Schedule, schedulerApi } from '../../lib/api';
+import { parseCron, toCron } from '../../lib/cron';
 
 interface ScheduleFormProps {
   isOpen: boolean;
@@ -24,10 +25,11 @@ export function ScheduleForm({ isOpen, onClose, schedule, onSuccess }: ScheduleF
   useEffect(() => {
     if (schedule) {
       setName(schedule.name);
-      setDays(schedule.days);
-      setStartTime(schedule.startTime);
-      setDurationMinutes(schedule.durationMinutes);
-      setEnabled(schedule.enabled);
+      const { days: parsedDays, startTime: parsedTime } = parseCron(schedule.cron_start);
+      setDays(parsedDays);
+      setStartTime(parsedTime);
+      setDurationMinutes(schedule.duration_minutes);
+      setEnabled(schedule.enabled === 1);
     } else {
       setName('');
       setDays([1, 2, 3, 4, 5]);
@@ -61,11 +63,17 @@ export function ScheduleForm({ isOpen, onClose, schedule, onSuccess }: ScheduleF
     setError('');
 
     try {
-      const payload = { name, days, startTime, durationMinutes, enabled };
+      const cron_start = toCron(days, startTime);
+      const payload = { 
+        name, 
+        cron_start, 
+        duration_minutes: durationMinutes, 
+        enabled: enabled ? 1 : 0 
+      };
       if (schedule) {
         await schedulerApi.update(schedule.id, payload);
       } else {
-        await schedulerApi.create(payload);
+        await schedulerApi.create(payload as typeof payload & { name: string });
       }
       onSuccess();
     } catch (err) {

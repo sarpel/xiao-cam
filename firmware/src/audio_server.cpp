@@ -4,6 +4,13 @@
 #include <ESPAsyncWebServer.h>
 #include <driver/i2s_pdm.h>
 
+#include "auth_middleware.h"
+#include "camera_config.h"
+
+#include <Arduino.h>
+#include <ESPAsyncWebServer.h>
+#include <driver/i2s_pdm.h>
+
 #include "camera_config.h"
 
 namespace {
@@ -119,6 +126,69 @@ void audio_register_routes(AsyncWebServer* server) {
   (void)audio_i2s_init();
 
   server->on("/audio", HTTP_GET, [](AsyncWebServerRequest* request) {
+    char session_token[33];
+    if (!auth::check_authentication(request, session_token, sizeof(session_token))) {
+      auth::send_unauthorized(request);
+      return;
+    }
+
+    if (!audio_i2s_init()) {
+      request->send(503, "text/plain", "Audio unavailable");
+      return;
+    }
+
+    auto* state = new AudioChunkState();
+    request->onDisconnect([state]() { delete state; });
+
+    AsyncWebServerResponse* response = request->beginChunkedResponse(
+        "audio/wav", [state, request](uint8_t* out, size_t max_len, size_t) -> size_t {
+          if (request->client() == nullptr || !request->client()->connected()) {
+            return 0;
+          }
+
+          if (!state->header_done) {
+            const size_t remain = sizeof(state->wav_header) - state->header_offset;
+            const size_t to_copy = remain < max_len ? remain : max_len;
+            memcpy(out, state->wav_header + state->header_offset, to_copy);
+            state->header_offset += to_copy;
+            if (state->header_offset >= sizeof(state->wav_header)) {
+              state->header_done = true;
+            }
+            return to_copy;
+          }
+
+          if (state->pcm_offset < state->pcm_available) {
+            const size_t remain = state->pcm_available - state->pcm_offset;
+            const size_t to_copy = remain < max_len ? remain : max_len;
+            memcpy(out, state->pcm + state->pcm_offset, to_copy);
+            state->pcm_offset += to_copy;
+            return to_copy;
+          }
+
+          state->pcm_available = 0;
+          state->pcm_offset = 0;
+
+          size_t bytes_read = 0;
+          const esp_err_t read_err = i2s_channel_read(g_i2s_rx, state->pcm, sizeof(state->pcm),
+                                                      &bytes_read, pdMS_TO_TICKS(50));
+          if (read_err != ESP_OK || bytes_read == 0) {
+            vTaskDelay(1);
+            return 0;
+          }
+
+          state->pcm_available = bytes_read;
+          const size_t to_copy = bytes_read < max_len ? bytes_read : max_len;
+          memcpy(out, state->pcm, to_copy);
+          state->pcm_offset = to_copy;
+          return to_copy;
+        });
+
+    response->setCode(200);
+    response->addHeader("Cache-Control", "no-store");
+    if (session_token[0] != '\0') {
+      auth::add_session_cookie(response, session_token);
+    }
+    request->send(response);
     if (!audio_i2s_init()) {
       request->send(503, "text/plain", "Audio unavailable");
       return;

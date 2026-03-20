@@ -1,13 +1,16 @@
 import cron from 'node-cron';
 import { rmSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { execSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import dayjs from 'dayjs';
 import type { ScheduledTask } from 'node-cron';
 import type { FastifyBaseLogger } from 'fastify';
 import { config } from '../config.js';
 import { getDb } from '../db.js';
 import { eventBus } from './event-bus.js';
+
+const execFileAsync = promisify(execFile);
 
 interface DiskInfo {
   totalBytes: number;
@@ -50,7 +53,7 @@ class CleanupService {
       this.deleteOrphanedThumbnails();
       this.removeEmptyDateDirectories(config.recordingsDir);
       this.removeEmptyDateDirectories(config.snapshotsDir);
-      this.checkDiskWarning();
+      await this.checkDiskWarning();
     } catch (error) {
       this.logger?.error({ err: error }, 'Cleanup task failed');
     }
@@ -127,8 +130,8 @@ class CleanupService {
     }
   }
 
-  private checkDiskWarning(): void {
-    const disk = this.getDiskInfo(config.recordingsDir);
+  private async checkDiskWarning(): Promise<void> {
+    const disk = await this.getDiskInfo(config.recordingsDir);
     const availableGb = disk.availableBytes / (1024 ** 3);
     if (availableGb < config.diskWarningGb) {
       eventBus.emit('disk:warning', {
@@ -139,9 +142,10 @@ class CleanupService {
     }
   }
 
-  private getDiskInfo(targetPath: string): DiskInfo {
-    const output = execSync(`df -k "${targetPath}" | tail -1`).toString().trim();
-    const parts = output.split(/\s+/);
+  private async getDiskInfo(targetPath: string): Promise<DiskInfo> {
+    const { stdout } = await execFileAsync('df', ['-k', targetPath]);
+    const line = stdout.toString().trim().split('\n').pop() ?? '';
+    const parts = line.split(/\s+/);
     const totalKb = Number(parts[1]) || 0;
     const usedKb = Number(parts[2]) || 0;
     const availKb = Number(parts[3]) || 0;

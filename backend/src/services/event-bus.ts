@@ -11,6 +11,11 @@ export type EventCallback = (event: AppEvent) => void;
 class EventBus {
   private readonly emitter = new EventEmitter();
   private readonly eventName = 'app-event';
+  private readonly maxListeners = 100;
+
+  constructor() {
+    this.emitter.setMaxListeners(this.maxListeners);
+  }
 
   emit<T>(type: string, payload: T): void {
     const event: AppEvent<T> = {

@@ -10,7 +10,7 @@ export interface GroupedDayRow {
 }
 
 export interface RecordingRow {
-  id: number;
+  id: string;
   filename: string;
   date_folder: string;
   file_path: string;
@@ -36,7 +36,7 @@ export interface RecorderStatus {
 }
 
 export interface ScheduleRow {
-  id: number;
+  id: string;
   name: string;
   cron_start: string;
   duration_minutes: number;
@@ -153,9 +153,9 @@ export const schedulerApi = {
   list: () => apiFetch<ScheduleRow[]>('/scheduler'),
   create: (schedule: ScheduleUpsertPayload) =>
     apiFetch<ScheduleRow>('/scheduler', { method: 'POST', body: JSON.stringify(schedule) }),
-  update: (id: number, schedule: Partial<ScheduleUpsertPayload>) =>
+  update: (id: string, schedule: Partial<ScheduleUpsertPayload>) =>
     apiFetch<ScheduleRow>(`/scheduler/${id}`, { method: 'PUT', body: JSON.stringify(schedule) }),
-  delete: (id: number) => apiFetch<{ ok: true }>(`/scheduler/${id}`, { method: 'DELETE' }),
+  delete: (id: string) => apiFetch<{ ok: true }>(`/scheduler/${id}`, { method: 'DELETE' }),
 };
 
 export const recorderApi = {

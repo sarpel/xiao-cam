@@ -1,7 +1,7 @@
 import { RecordingStats } from '../../lib/api';
 
 interface DiskUsageBarProps {
-  stats: RecordingStats | undefined;
+  stats: RecordingStats | undefined | null;
 }
 
 export function DiskUsageBar({ stats }: DiskUsageBarProps) {

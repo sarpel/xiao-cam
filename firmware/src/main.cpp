@@ -5,6 +5,18 @@
 #include <esp_camera.h>
 
 #include "audio_server.h"
+#include "auth_middleware.h"
+#include "camera_config.h"
+#include "capture_handler.h"
+#include "status_handler.h"
+#include "stream_server.h"
+#include "wifi_manager.h"
+#include <ArduinoOTA.h>
+#include <ESPmDNS.h>
+#include <ESPAsyncWebServer.h>
+#include <esp_camera.h>
+
+#include "audio_server.h"
 #include "camera_config.h"
 #include "capture_handler.h"
 #include "status_handler.h"
@@ -105,6 +117,9 @@ void setup() {
   vTaskDelay(pdMS_TO_TICKS(100));
   Serial.println();
   Serial.println("[Boot] XIAO ESP32S3 Sense firmware starting");
+
+  Serial.println("[Init] Auth system start");
+  auth::init();
 
   init_camera_or_restart();
 

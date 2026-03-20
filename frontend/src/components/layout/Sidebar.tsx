@@ -1,14 +1,14 @@
 import { NavLink } from 'react-router-dom';
 import { Camera, Home, Film, Settings } from 'lucide-react';
 import { clsx } from 'clsx';
-import { useWebSocket } from '../../hooks/useWebSocket';
 import { useApi } from '../../hooks/useApi';
 import { recorderApi, RecorderStatus, systemApi } from '../../lib/api';
 import { Badge } from '../ui/Badge';
+import { useWebSocket } from '../../hooks/useWebSocket';
 
 export function Sidebar() {
-  const { lastMessage: recorderState } = useWebSocket<RecorderStatus>('recorder:state');
   const { data: recorderStatus } = useApi(recorderApi.status, { refetchInterval: 5000 });
+  const { lastMessage: recorderState } = useWebSocket<RecorderStatus>('recorder:state');
   const { data: esp32Status } = useApi(systemApi.esp32Status, { refetchInterval: 5000 });
 
   const navItems = [

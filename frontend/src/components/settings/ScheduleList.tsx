@@ -13,7 +13,7 @@ interface ScheduleListProps {
 export function ScheduleList({ schedules, onRefresh }: ScheduleListProps) {
   const [editingSchedule, setEditingSchedule] = useState<Schedule | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
-  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const handleToggle = async (schedule: Schedule) => {
     try {

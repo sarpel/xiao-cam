@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { randomBytes } from 'node:crypto';
 
 export interface AppConfig {
   port: number;
@@ -28,15 +29,17 @@ function parseNumber(value: string | undefined, fallback: number): number {
 function requiredJwtSecret(): string {
   const envSecret = process.env.JWT_SECRET?.trim();
 
-  if (envSecret && envSecret.length > 0) {
+  if (envSecret && envSecret.length >= 32) {
     return envSecret;
   }
 
   if (process.env.NODE_ENV === 'production') {
-    throw new Error('JWT_SECRET is required in production environment');
+    throw new Error('JWT_SECRET must be at least 32 characters in production environment');
   }
 
-  return 'dev-only-insecure-secret-change-me';
+  // Generate ephemeral random secret for development
+  console.warn('WARNING: Using ephemeral JWT secret for development. Set JWT_SECRET env var for persistence.');
+  return randomBytes(32).toString('base64');
 }
 
 export const config: AppConfig = {

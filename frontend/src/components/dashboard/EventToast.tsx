@@ -7,6 +7,9 @@ interface Toast extends WsEvent {
   id: string;
 }
 
+const MAX_TOASTS = 5;
+const TOAST_DURATION = 5000;
+
 export function EventToast() {
   const { lastEvent } = useWebSocketContext();
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -18,14 +21,21 @@ export function EventToast() {
 
     const newToast: Toast = {
       ...lastEvent,
-      id: Math.random().toString(36).substring(7),
+      id: `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
     };
 
-    setToasts(prev => [...prev, newToast].slice(-3));
+    setToasts(prev => {
+      const updated = [...prev, newToast];
+      // Hard limit enforcement - remove oldest if over limit
+      if (updated.length > MAX_TOASTS) {
+        return updated.slice(-MAX_TOASTS);
+      }
+      return updated;
+    });
 
     const timer = setTimeout(() => {
       setToasts(prev => prev.filter(t => t.id !== newToast.id));
-    }, 5000);
+    }, TOAST_DURATION);
 
     return () => clearTimeout(timer);
   }, [lastEvent]);
@@ -61,7 +71,7 @@ export function EventToast() {
               <p className="text-sm font-medium truncate">
                 {toast.type}
               </p>
-              {toast.payload && (
+              {toast.payload !== undefined && (
                 <p className="text-xs opacity-80 mt-1 truncate">
                   {typeof toast.payload === 'string' ? toast.payload : JSON.stringify(toast.payload)}
                 </p>
