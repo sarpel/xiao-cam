@@ -1,0 +1,20 @@
+# NOTE: ESP32 IP (192.168.1.100) is substituted by setup.sh at install time.
+# Override with ESP32_IP env var when running setup.sh
+streams:
+  esp32cam:
+    - http://192.168.1.100/stream    # MJPEG from ESP32
+  esp32cam_full:
+    - ffmpeg:esp32cam#video=h264     # H264 transcode for MSE/WebRTC
+    - http://192.168.1.100/audio     # Audio from ESP32 PDM mic
+
+api:
+  listen: ":1984"
+  origin: "*"
+
+webrtc:
+  listen: ":8555/tcp"
+  candidates:
+    - 192.168.1.50:8555    # Container LAN IP
+
+log:
+  level: info

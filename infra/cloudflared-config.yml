@@ -1,0 +1,14 @@
+tunnel: REPLACE_WITH_TUNNEL_UUID
+credentials-file: /etc/cloudflared/.credentials/REPLACE_WITH_TUNNEL_UUID.json
+
+ingress:
+  - hostname: cam.yourdomain.com
+    service: http://127.0.0.1:3001
+    originRequest:
+      connectTimeout: 30s
+      tcpKeepAlive: 30s
+      keepAliveTimeout: 90s
+      disableChunkedEncoding: true
+      noHappyEyeballs: true
+
+  - service: http_status:404

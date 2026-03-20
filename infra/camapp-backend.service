@@ -1,0 +1,26 @@
+[Unit]
+Description=CamApp Backend - Fastify Camera Server
+After=network-online.target go2rtc.service
+Wants=go2rtc.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/camapp/backend
+ExecStart=/usr/bin/npx tsx src/index.ts
+Restart=always
+RestartSec=5
+User=camapp
+Group=camapp
+Environment=NODE_ENV=production
+Environment=PORT=3001
+Environment=JWT_SECRET=CHANGE_ME_USE_openssl_rand_hex_32
+Environment=ESP32_IP=192.168.1.100
+Environment=GO2RTC_URL=http://127.0.0.1:1984
+Environment=RECORDINGS_DIR=/opt/camapp/recordings
+Environment=SNAPSHOTS_DIR=/opt/camapp/snapshots
+Environment=DATA_DIR=/opt/camapp/data
+Environment=RETENTION_DAYS=14
+Environment=DISK_WARNING_GB=5
+
+[Install]
+WantedBy=multi-user.target
