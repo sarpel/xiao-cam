@@ -25,6 +25,7 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
   const reconnectTimeoutRef = useRef<number | null>(null);
   const subscribersRef = useRef<Map<string, Set<(payload: unknown) => void>>>(new Map());
   const reconnectAttempts = useRef(0);
+  const isManualCloseRef = useRef(false);
 
   const connect = useCallback(() => {
     if (wsRef.current?.readyState === WebSocket.OPEN || wsRef.current?.readyState === WebSocket.CONNECTING) {
@@ -34,7 +35,7 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
     setConnectionStatus('connecting');
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const wsUrl = `${protocol}//${window.location.host}/ws/events`;
-    
+
     const ws = new WebSocket(wsUrl);
 
     ws.onopen = () => {
@@ -46,7 +47,7 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
       try {
         const message = JSON.parse(event.data) as WsEvent;
         setLastEvent(message);
-        
+
         const subs = subscribersRef.current.get(message.type);
         if (subs) {
           subs.forEach(cb => cb(message.payload));
@@ -59,10 +60,16 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
     ws.onclose = () => {
       setConnectionStatus('disconnected');
       wsRef.current = null;
-      
+
+      // Don't reconnect if this was a manual close (e.g., logout)
+      if (isManualCloseRef.current) {
+        isManualCloseRef.current = false;
+        return;
+      }
+
       const timeout = Math.min(1000 * Math.pow(2, reconnectAttempts.current), 30000);
       reconnectAttempts.current += 1;
-      
+
       reconnectTimeoutRef.current = window.setTimeout(() => {
         connect();
       }, timeout);
@@ -77,6 +84,9 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!isAuthenticated) {
+      // Mark this as a manual close before closing the connection
+      isManualCloseRef.current = true;
+
       // Close any existing connection when logged out
       if (reconnectTimeoutRef.current) {
         clearTimeout(reconnectTimeoutRef.current);
@@ -92,6 +102,9 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
     }
     connect();
     return () => {
+      // Mark this as a manual close when cleaning up
+      isManualCloseRef.current = true;
+
       if (reconnectTimeoutRef.current) {
         clearTimeout(reconnectTimeoutRef.current);
       }
@@ -106,7 +119,7 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
       subscribersRef.current.set(type, new Set());
     }
     subscribersRef.current.get(type)!.add(callback);
-    
+
     return () => {
       const subs = subscribersRef.current.get(type);
       if (subs) {

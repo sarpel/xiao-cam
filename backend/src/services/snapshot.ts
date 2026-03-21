@@ -53,14 +53,15 @@ class SnapshotService {
     let response: Response;
     try {
       response = await fetch(`http://${config.esp32Ip}/capture`, { signal: controller.signal });
+      if (!response.ok) {
+        clearTimeout(timeoutId);
+        throw new Error(`ESP32 snapshot failed with status ${response.status}`);
+      }
+
+      const arrayBuffer = await response.arrayBuffer();
     } finally {
       clearTimeout(timeoutId);
     }
-    if (!response.ok) {
-      throw new Error(`ESP32 snapshot failed with status ${response.status}`);
-    }
-
-    const arrayBuffer = await response.arrayBuffer();
     await writeFile(filePath, Buffer.from(arrayBuffer));
 
     eventBus.emit('snapshot:captured', { filePath, dateFolder, filename });

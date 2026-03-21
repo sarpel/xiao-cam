@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Edit2, Trash2 } from 'lucide-react';
+import { toast } from 'react-hot-toast';
 import { ScheduleRow as Schedule, schedulerApi } from '../../lib/api';
 import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
@@ -22,6 +23,7 @@ export function ScheduleList({ schedules, onRefresh }: ScheduleListProps) {
       onRefresh();
     } catch (err) {
       console.error('Failed to toggle schedule:', err);
+      toast.error('Zamanlama değiştirilirken hata oluştu');
     }
   };
 
@@ -66,7 +68,7 @@ export function ScheduleList({ schedules, onRefresh }: ScheduleListProps) {
               {schedules.map(schedule => (
                 <tr key={schedule.id} className="hover:bg-gray-800/20">
                   <td className="px-4 py-3 font-medium text-white">{schedule.name}</td>
-                  <td className="px-4 py-3 text-gray-300">{parseCron(schedule.cron_start).startTime}</td>
+                  <td className="px-4 py-3 text-gray-300">{parseCron(schedule.cron_start)?.startTime ?? '-'}</td>
                   <td className="px-4 py-3 text-gray-300">{schedule.duration_minutes} min</td>
                   <td className="px-4 py-3">
                     <button
@@ -83,16 +85,16 @@ export function ScheduleList({ schedules, onRefresh }: ScheduleListProps) {
                     </button>
                   </td>
                   <td className="px-4 py-3 text-right space-x-2">
-                    <Button 
-                      variant="ghost" 
-                      size="sm" 
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       onClick={() => { setEditingSchedule(schedule); setIsFormOpen(true); }}
                     >
                       <Edit2 className="h-4 w-4" />
                     </Button>
-                    <Button 
-                      variant="ghost" 
-                      size="sm" 
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       className="text-red-400 hover:text-red-300"
                       onClick={() => setDeletingId(schedule.id)}
                     >
@@ -106,9 +108,9 @@ export function ScheduleList({ schedules, onRefresh }: ScheduleListProps) {
         </div>
       )}
 
-      <ScheduleForm 
-        isOpen={isFormOpen} 
-        onClose={() => setIsFormOpen(false)} 
+      <ScheduleForm
+        isOpen={isFormOpen}
+        onClose={() => setIsFormOpen(false)}
         schedule={editingSchedule}
         onSuccess={() => {
           setIsFormOpen(false);

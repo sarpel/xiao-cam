@@ -12,7 +12,7 @@ export function useApi<T>(
   const { enabled = true, refetchInterval } = options;
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<Error | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(enabled);
   const mountedRef = useRef(true);
   // Store fetcher in a ref so that inline arrow functions passed by callers do not
   // cause execute to be recreated on every render, which would restart the polling interval.

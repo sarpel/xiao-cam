@@ -107,7 +107,11 @@ export async function systemRoutes(app: FastifyInstance): Promise<void> {
         const buf = Buffer.alloc(readLength);
         await fd.read(buf, 0, readLength, readStart);
         const content = buf.toString('utf8');
-        const lines = content.split('\n').filter((line) => line.length > 0);
+        let lines = content.split('\n').filter((line) => line.length > 0);
+        // Dosyanın ortasından okuduysak, ilk satır muhtemelen kesik
+        if (readStart > 0 && lines.length > 0) {
+          lines = lines.slice(1);
+        }
         reply.send({ lines: lines.slice(-100) });
       } finally {
         await fd.close();

@@ -28,9 +28,11 @@
 #endif
 
 #ifndef AP_PASS
-// AP_PASS intentionally has no default. Set it via secrets.ini build flags or configure it
-// at runtime through the config portal. An empty AP password creates an open network.
-#define AP_PASS ""
+#error "AP_PASS must be defined at compile time via build configuration"
+#endif
+
+#if defined(AP_PASS) && (strlen(AP_PASS) == 0)
+#error "AP_PASS cannot be empty - open AP networks are not allowed for security reasons"
 #endif
 
 #ifndef OTA_PASSWORD
