@@ -1,7 +1,3 @@
-export const STREAM_SOURCE = 'esp32cam';
-export const STREAM_SOURCE_FULL = 'esp32cam_full';
-export const GO2RTC_API_BASE = '/stream';
-
 /**
  * Parse a cron expression into days of week and start time
  * Expected format: "0 mm hh * * d" (minutes hours * * days)

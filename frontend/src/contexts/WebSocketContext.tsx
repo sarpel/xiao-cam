@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback, useRef } from 'react';
+import { useAuth } from './AuthContext';
 
 export type ConnectionStatus = 'connected' | 'connecting' | 'disconnected';
 
@@ -17,6 +18,7 @@ interface WebSocketContextType {
 const WebSocketContext = createContext<WebSocketContextType | undefined>(undefined);
 
 export function WebSocketProvider({ children }: { children: ReactNode }) {
+  const { isAuthenticated } = useAuth();
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('disconnected');
   const [lastEvent, setLastEvent] = useState<WsEvent | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
@@ -74,6 +76,20 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (!isAuthenticated) {
+      // Close any existing connection when logged out
+      if (reconnectTimeoutRef.current) {
+        clearTimeout(reconnectTimeoutRef.current);
+        reconnectTimeoutRef.current = null;
+      }
+      if (wsRef.current) {
+        wsRef.current.close();
+        wsRef.current = null;
+      }
+      setConnectionStatus('disconnected');
+      reconnectAttempts.current = 0;
+      return;
+    }
     connect();
     return () => {
       if (reconnectTimeoutRef.current) {
@@ -83,7 +99,7 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
         wsRef.current.close();
       }
     };
-  }, [connect]);
+  }, [connect, isAuthenticated]);
 
   const subscribe = useCallback((type: string, callback: (payload: unknown) => void) => {
     if (!subscribersRef.current.has(type)) {

@@ -145,7 +145,7 @@ void on_wifi_connected() {
 } // namespace
 
 void wifi_init() {
-  device_config_init();
+  // device_config_init() must be called before wifi_init() (done in main.cpp setup()).
   const DeviceConfig &cfg = device_config_get();
 
   Serial.println("[WiFi] Init start");
@@ -167,8 +167,11 @@ void wifi_check_connection() {
     g_dns_server.processNextRequest();
   }
 
+  // Only call on_wifi_connected() when transitioning from disconnected to connected.
   if (WiFi.status() == WL_CONNECTED && WiFi.localIP() != IPAddress(0, 0, 0, 0)) {
-    on_wifi_connected();
+    if (g_failed_attempts > 0 || g_captive_portal_active) {
+      on_wifi_connected();
+    }
     return;
   }
 

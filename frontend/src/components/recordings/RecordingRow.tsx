@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { RecordingRow as Recording, recordingsApi } from '../../lib/api';
 import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { formatBytes } from '../../lib/format';
 import dayjs from 'dayjs';
 
 interface RecordingRowProps {
@@ -15,14 +16,6 @@ export function RecordingRow({ recording, onDelete }: RecordingRowProps) {
   const navigate = useNavigate();
   const [showDelete, setShowDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-
-  const formatBytes = (bytes: number) => {
-    if (bytes === 0) return '0 B';
-    const k = 1024;
-    const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-  };
 
   const formatDuration = (seconds: number) => {
     const m = Math.floor(seconds / 60);
@@ -36,7 +29,7 @@ export function RecordingRow({ recording, onDelete }: RecordingRowProps) {
       await recordingsApi.deleteFile(recording.date_folder, recording.filename);
       onDelete();
     } catch (err) {
-      // Error handled
+      console.error('Failed to delete recording:', err);
     } finally {
       setIsDeleting(false);
       setShowDelete(false);

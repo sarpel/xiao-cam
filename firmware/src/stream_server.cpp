@@ -17,17 +17,20 @@ namespace
   constexpr char kFrameBoundary[] = "--frame\r\n";
   constexpr uint8_t kFrameTail[2] = {'\r', '\n'};
 
-  volatile uint32_t g_fps = 0;
-  volatile uint32_t g_frame_counter = 0;
-  volatile uint32_t g_last_fps_tick_ms = 0;
+  portMUX_TYPE g_fps_mux = portMUX_INITIALIZER_UNLOCKED;
+  uint32_t g_fps = 0;
+  uint32_t g_frame_counter = 0;
+  uint32_t g_last_fps_tick_ms = 0;
 
   void update_fps()
   {
     const uint32_t now = millis();
+    portENTER_CRITICAL(&g_fps_mux);
     ++g_frame_counter;
     if (g_last_fps_tick_ms == 0)
     {
       g_last_fps_tick_ms = now;
+      portEXIT_CRITICAL(&g_fps_mux);
       return;
     }
 
@@ -37,6 +40,7 @@ namespace
       g_frame_counter = 0;
       g_last_fps_tick_ms = now;
     }
+    portEXIT_CRITICAL(&g_fps_mux);
   }
 
   struct StreamChunkState
@@ -139,7 +143,6 @@ namespace
         }
 
         update_fps();
-        vTaskDelay(1);
         reset_frame();
         break;
       }
@@ -185,4 +188,10 @@ void stream_register_routes(AsyncWebServer *server)
     request->send(response); });
 }
 
-uint32_t stream_get_fps() { return g_fps; }
+uint32_t stream_get_fps()
+{
+  portENTER_CRITICAL(&g_fps_mux);
+  const uint32_t fps = g_fps;
+  portEXIT_CRITICAL(&g_fps_mux);
+  return fps;
+}

@@ -10,15 +10,6 @@
 #include "stream_server.h"
 #include "wifi_manager.h"
 
-#include <Arduino.h>
-#include <ESPAsyncWebServer.h>
-#include <WiFi.h>
-#include <esp_camera.h>
-#include <esp_timer.h>
-
-#include "stream_server.h"
-#include "wifi_manager.h"
-
 namespace
 {
 

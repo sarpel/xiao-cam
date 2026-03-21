@@ -19,7 +19,7 @@ export function SettingsPage() {
     try {
       await systemApi.restartGo2rtc();
     } catch (err) {
-      // Error handled
+      console.error('Failed to restart go2rtc:', err);
     } finally {
       setTimeout(() => setRestarting(false), 2000);
     }

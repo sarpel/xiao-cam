@@ -202,7 +202,8 @@ namespace auth
     return true;
   }
 
-  // Constant-time string comparison to prevent timing attacks
+  // Constant-time string comparison to prevent timing attacks.
+  // Compares all bytes regardless of length to avoid early-exit timing leaks.
   inline bool constant_time_equals(const char *a, const char *b)
   {
     if (a == nullptr || b == nullptr)
@@ -212,20 +213,20 @@ namespace auth
 
     size_t len_a = strlen(a);
     size_t len_b = strlen(b);
-
-    // If lengths don't match, they're definitely not equal
-    // But we still compute the XOR to maintain constant time
     size_t max_len = len_a > len_b ? len_a : len_b;
-    uint8_t result = (len_a == len_b) ? 0xFF : 0x00;
+
+    // Accumulate differences with OR so that any mismatch sets a bit.
+    // Length difference is also OR'd in to prevent accepting different-length strings.
+    uint8_t diff = (len_a != len_b) ? 0xFF : 0x00;
 
     for (size_t i = 0; i < max_len; ++i)
     {
       uint8_t char_a = (i < len_a) ? static_cast<uint8_t>(a[i]) : 0;
       uint8_t char_b = (i < len_b) ? static_cast<uint8_t>(b[i]) : 0;
-      result &= (char_a ^ char_b);
+      diff |= (char_a ^ char_b);
     }
 
-    return result == 0xFF;
+    return diff == 0;
   }
 
   // Check credentials (timing-safe)
@@ -284,7 +285,9 @@ namespace auth
     request->send(response);
   }
 
-  // Add session cookie to response
+  // Add session cookie to response.
+  // Note: The Secure flag is not set because the ESP32 serves plain HTTP.
+  // Access should be restricted to the local LAN or via a TLS-terminating proxy.
   inline void add_session_cookie(AsyncWebServerResponse *response, const char *token)
   {
     char cookie_header[128];

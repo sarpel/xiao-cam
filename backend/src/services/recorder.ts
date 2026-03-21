@@ -88,6 +88,7 @@ class RecorderService {
       since: this.since,
       pid: this.ffmpegProcess.pid ?? null,
     });
+    eventBus.emit('recorder:state', this.status());
 
     this.logger?.info({ pid: this.ffmpegProcess.pid }, 'Recorder started');
 
@@ -122,11 +123,13 @@ class RecorderService {
         this.since = null;
         this.retryWindow = { count: 0, startedAt: 0 };
         eventBus.emit('recorder:stopped', { code, signal });
+        eventBus.emit('recorder:state', this.status());
         return;
       }
 
       this.state = 'error';
       eventBus.emit('recorder:error', { code, signal, message: 'Unexpected recorder exit' });
+      eventBus.emit('recorder:state', this.status());
       void this.handleCrashRestart();
     });
   }
@@ -252,17 +255,22 @@ class RecorderService {
     }
 
     const db = getDb();
-    const existsStmt = db.prepare<{ filename: string; date_folder: string }, { count: number }>(
-      'SELECT COUNT(1) AS count FROM recordings WHERE filename = @filename AND date_folder = @date_folder'
-    );
+
+    // Fetch all known filenames for this date in one query to avoid N+1 pattern.
+    const knownRows = db
+      .prepare<{ date_folder: string }, { filename: string }>(
+        'SELECT filename FROM recordings WHERE date_folder = @date_folder'
+      )
+      .all({ date_folder: dateFolder });
+    const knownFilenames = new Set(knownRows.map((r) => r.filename));
+
     const insertStmt = db.prepare(
       `INSERT INTO recordings (id, filename, date_folder, file_path, start_time, duration_sec, file_size_bytes, has_audio)
        VALUES (@id, @filename, @date_folder, @file_path, @start_time, @duration_sec, @file_size_bytes, @has_audio)`
     );
 
     for (const file of files) {
-      const exists = existsStmt.get({ filename: file, date_folder: dateFolder });
-      if (exists && exists.count > 0) {
+      if (knownFilenames.has(file)) {
         continue;
       }
 

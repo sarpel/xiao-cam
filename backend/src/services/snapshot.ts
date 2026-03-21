@@ -1,4 +1,5 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import dayjs from 'dayjs';
@@ -47,13 +48,20 @@ class SnapshotService {
     mkdirSync(directory, { recursive: true });
     const filePath = join(directory, filename);
 
-    const response = await fetch(`http://${config.esp32Ip}/capture`);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5_000);
+    let response: Response;
+    try {
+      response = await fetch(`http://${config.esp32Ip}/capture`, { signal: controller.signal });
+    } finally {
+      clearTimeout(timeoutId);
+    }
     if (!response.ok) {
       throw new Error(`ESP32 snapshot failed with status ${response.status}`);
     }
 
     const arrayBuffer = await response.arrayBuffer();
-    writeFileSync(filePath, Buffer.from(arrayBuffer));
+    await writeFile(filePath, Buffer.from(arrayBuffer));
 
     eventBus.emit('snapshot:captured', { filePath, dateFolder, filename });
 

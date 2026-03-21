@@ -81,9 +81,16 @@ void init_ota()
   Serial.println("[Init] OTA start");
   const DeviceConfig &cfg = device_config_get();
   ArduinoOTA.setHostname(cfg.ota_hostname);
-  if (strlen(cfg.ota_password) != 0)
+  if (strlen(cfg.ota_password) >= 8)
   {
     ArduinoOTA.setPassword(cfg.ota_password);
+  }
+  else
+  {
+    // OTA disabled: no password configured (or too short).
+    // Unauthenticated OTA is a critical security risk. Set ota_password (>=8 chars) via the config portal.
+    Serial.println("[OTA] WARNING: OTA disabled — no password set (min 8 chars required)");
+    return;
   }
   ArduinoOTA.onStart([]()
                      { Serial.println("[OTA] Start"); });

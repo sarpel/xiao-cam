@@ -28,11 +28,15 @@
 #endif
 
 #ifndef AP_PASS
-#define AP_PASS "xiao_cam_setup"
+// AP_PASS intentionally has no default. Set it via secrets.ini build flags or configure it
+// at runtime through the config portal. An empty AP password creates an open network.
+#define AP_PASS ""
 #endif
 
 #ifndef OTA_PASSWORD
-#define OTA_PASSWORD "esp32cam_ota"
+// OTA_PASSWORD intentionally has no default. Set it via secrets.ini build flags or configure
+// at runtime through the config portal. OTA is disabled when no password is configured.
+#define OTA_PASSWORD ""
 #endif
 
 #ifndef OTA_HOSTNAME

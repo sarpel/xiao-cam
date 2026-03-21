@@ -1,6 +1,7 @@
-import { execFile } from 'node:child_process';
+import { execFile, type ExecFileException } from 'node:child_process';
 import { promisify } from 'node:util';
-import { readFileSync, existsSync } from 'node:fs';
+import { open, stat } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import dayjs from 'dayjs';
 import type { FastifyInstance } from 'fastify';
@@ -12,15 +13,25 @@ import { schedulerService } from '../services/scheduler.js';
 
 const execFileAsync = promisify(execFile);
 
+// Cache disk info to avoid forking df on every /status poll (frontend polls every 5s).
+let diskInfoCache: { totalMb: number; usedMb: number; freeMb: number } | null = null;
+let diskInfoCachedAt = 0;
+const DISK_CACHE_TTL_MS = 30_000;
+
 async function getDiskInfo(targetPath: string): Promise<{ totalMb: number; usedMb: number; freeMb: number }> {
+  const now = Date.now();
+  if (diskInfoCache && now - diskInfoCachedAt < DISK_CACHE_TTL_MS) {
+    return diskInfoCache;
+  }
   const { stdout } = await execFileAsync('df', ['-k', targetPath]);
   const line = stdout.toString().trim().split('\n').pop() ?? '';
   const parts = line.split(/\s+/);
   const totalMb = Number(((Number(parts[1]) || 0) / 1024).toFixed(2));
   const usedMb = Number(((Number(parts[2]) || 0) / 1024).toFixed(2));
   const freeMb = Number(((Number(parts[3]) || 0) / 1024).toFixed(2));
-
-  return { totalMb, usedMb, freeMb };
+  diskInfoCache = { totalMb, usedMb, freeMb };
+  diskInfoCachedAt = now;
+  return diskInfoCache;
 }
 
 export async function systemRoutes(app: FastifyInstance): Promise<void> {
@@ -85,9 +96,22 @@ export async function systemRoutes(app: FastifyInstance): Promise<void> {
         return;
       }
 
-      const content = readFileSync(logPath, 'utf8');
-      const lines = content.split('\n').filter((line) => line.length > 0);
-      reply.send({ lines: lines.slice(-100) });
+      // Read only the last 64 KB to avoid loading the entire log file into memory.
+      const TAIL_BYTES = 64 * 1024;
+      const fileStat = await stat(logPath);
+      const readStart = Math.max(0, fileStat.size - TAIL_BYTES);
+      const readLength = fileStat.size - readStart;
+
+      const fd = await open(logPath, 'r');
+      try {
+        const buf = Buffer.alloc(readLength);
+        await fd.read(buf, 0, readLength, readStart);
+        const content = buf.toString('utf8');
+        const lines = content.split('\n').filter((line) => line.length > 0);
+        reply.send({ lines: lines.slice(-100) });
+      } finally {
+        await fd.close();
+      }
     } catch (error) {
       app.log.error({ err: error }, 'Failed reading logs');
       reply.code(500).send({ error: 'Unable to read logs', statusCode: 500 });

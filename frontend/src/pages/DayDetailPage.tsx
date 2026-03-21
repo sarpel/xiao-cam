@@ -28,7 +28,7 @@ export function DayDetailPage() {
       await recordingsApi.deleteDate(date);
       navigate('/recordings');
     } catch (err) {
-      // Error handled
+      console.error('Failed to delete date folder:', err);
     } finally {
       setIsDeleting(false);
       setShowDeleteAll(false);

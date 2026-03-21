@@ -56,7 +56,7 @@ export function StreamViewer() {
       setTakingSnapshot(true);
       await snapshotsApi.take();
     } catch (err) {
-      // Error handled by api
+      console.error('Failed to take snapshot:', err);
     } finally {
       setTakingSnapshot(false);
     }

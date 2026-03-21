@@ -1,4 +1,5 @@
 import { RecordingStats } from '../../lib/api';
+import { formatBytes } from '../../lib/format';
 
 interface DiskUsageBarProps {
   stats: RecordingStats | undefined | null;
@@ -6,14 +7,6 @@ interface DiskUsageBarProps {
 
 export function DiskUsageBar({ stats }: DiskUsageBarProps) {
   if (!stats) return null;
-
-  const formatBytes = (bytes: number) => {
-    if (bytes === 0) return '0 B';
-    const k = 1024;
-    const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-  };
 
   const used = stats.total_size_mb * 1024 * 1024;
   const free = stats.disk_free_mb * 1024 * 1024;

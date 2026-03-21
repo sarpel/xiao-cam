@@ -4,6 +4,7 @@ import { useApi } from '../hooks/useApi';
 import { recordingsApi, type RecordingRow } from '../lib/api';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
+import { formatBytes } from '../lib/format';
 import dayjs from 'dayjs';
 
 export function PlayerPage() {
@@ -40,14 +41,6 @@ export function PlayerPage() {
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-  };
-
-  const formatBytes = (bytes: number) => {
-    if (bytes === 0) return '0 B';
-    const k = 1024;
-    const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
   };
 
   return (

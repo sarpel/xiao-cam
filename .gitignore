@@ -28,6 +28,10 @@ logs/
 # Runtime data
 snapshots/
 recordings/
+data/
+
+# Firmware secrets (credentials) - never commit
+firmware/secrets.ini
 
 # TypeScript build info
 *.tsbuildinfo

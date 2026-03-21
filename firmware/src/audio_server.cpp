@@ -30,7 +30,6 @@ void audio_register_routes(AsyncWebServer *server)
     AsyncWebServerResponse* response = request->beginResponse(
         503, "text/plain",
         "Audio functionality temporarily disabled due to ESP-IDF driver migration");
-    response->setCode(503);
     if (session_token[0] != '\0') {
       auth::add_session_cookie(response, session_token);
     }

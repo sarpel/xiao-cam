@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <ESPAsyncWebServer.h>
 
+#include "auth_middleware.h"
 #include "device_config.h"
 #include "wifi_manager.h"
 
@@ -48,9 +49,26 @@ uint16_t parse_segment_or_default(AsyncWebServerRequest *request, uint16_t curre
   return static_cast<uint16_t>(value);
 }
 
+// Redact value: return "****" if the field is non-empty, "" if empty.
+const char* redact(const char* value) {
+  return (value != nullptr && value[0] != '\0') ? "****" : "";
+}
+
 void send_config_json(AsyncWebServerRequest *request) {
+  // Require authentication on the JSON config endpoint.
+  // When the captive portal is active (no WiFi configured), allow unauthenticated access
+  // so that first-time provisioning works from the AP's browser.
+  if (!wifi_is_captive_portal_active()) {
+    char session_token[33];
+    if (!auth::check_authentication(request, session_token, sizeof(session_token))) {
+      auth::send_unauthorized(request);
+      return;
+    }
+  }
+
   const DeviceConfig &cfg = device_config_get();
 
+  // Sensitive fields (passwords, keys) are redacted: return "****" when set, "" when empty.
   char payload[1024];
   snprintf(payload, sizeof(payload),
            "{"
@@ -75,17 +93,38 @@ void send_config_json(AsyncWebServerRequest *request) {
            "\"wifi_connected\":%s,"
            "\"captive_portal_active\":%s"
            "}",
-           cfg.wifi_ssid, cfg.wifi_pass, cfg.wifi_static_ip, cfg.wifi_gateway, cfg.wifi_subnet, cfg.ap_ssid,
-           cfg.ap_pass, static_cast<unsigned>(cfg.ap_channel), cfg.ota_password, cfg.ota_hostname, cfg.backend_url,
-           cfg.backend_api_key, cfg.auth_username, cfg.auth_password, cfg.scheduler_enabled ? "true" : "false",
-           static_cast<unsigned>(cfg.scheduler_start_hour), static_cast<unsigned>(cfg.scheduler_end_hour),
-           static_cast<unsigned>(cfg.scheduler_segment_minutes), wifi_is_connected() ? "true" : "false",
+           cfg.wifi_ssid,
+           redact(cfg.wifi_pass),
+           cfg.wifi_static_ip, cfg.wifi_gateway, cfg.wifi_subnet,
+           cfg.ap_ssid,
+           redact(cfg.ap_pass),
+           static_cast<unsigned>(cfg.ap_channel),
+           redact(cfg.ota_password),
+           cfg.ota_hostname,
+           cfg.backend_url,
+           redact(cfg.backend_api_key),
+           cfg.auth_username,
+           redact(cfg.auth_password),
+           cfg.scheduler_enabled ? "true" : "false",
+           static_cast<unsigned>(cfg.scheduler_start_hour),
+           static_cast<unsigned>(cfg.scheduler_end_hour),
+           static_cast<unsigned>(cfg.scheduler_segment_minutes),
+           wifi_is_connected() ? "true" : "false",
            wifi_is_captive_portal_active() ? "true" : "false");
 
   request->send(200, "application/json", payload);
 }
 
 void send_config_page(AsyncWebServerRequest *request) {
+  // Require auth when not in captive portal mode
+  if (!wifi_is_captive_portal_active()) {
+    char session_token[33];
+    if (!auth::check_authentication(request, session_token, sizeof(session_token))) {
+      auth::send_unauthorized(request);
+      return;
+    }
+  }
+
   const char page[] PROGMEM = R"HTML(
 <!doctype html>
 <html>
@@ -160,6 +199,15 @@ void send_config_page(AsyncWebServerRequest *request) {
 }
 
 void handle_save(AsyncWebServerRequest *request) {
+  // Require auth when not in captive portal mode
+  if (!wifi_is_captive_portal_active()) {
+    char session_token[33];
+    if (!auth::check_authentication(request, session_token, sizeof(session_token))) {
+      auth::send_unauthorized(request);
+      return;
+    }
+  }
+
   DeviceConfig next = device_config_get();
   String error;
 
