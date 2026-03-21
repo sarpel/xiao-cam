@@ -38,8 +38,9 @@ export function useApi<T>(
       if (!mountedRef.current) return;
       setError(err instanceof Error ? err : new Error(String(err)));
     } finally {
-      if (!mountedRef.current) return;
-      setLoading(false);
+      if (mountedRef.current) {
+        setLoading(false);
+      }
     }
   }, []); // stable: fetcherRef is always current without being a dependency
 

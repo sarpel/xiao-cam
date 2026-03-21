@@ -1,4 +1,4 @@
-import { execFile, type ExecFileException } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { open, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';

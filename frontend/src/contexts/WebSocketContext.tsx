@@ -1,5 +1,5 @@
-import { createContext, useContext, useEffect, useState, ReactNode, useCallback, useRef } from 'react';
-import { useAuth } from './AuthContext';
+import { createContext, useState, useEffect, ReactNode, useCallback, useRef } from 'react';
+import { useAuth } from '../hooks/useAuth';
 
 export type ConnectionStatus = 'connected' | 'connecting' | 'disconnected';
 
@@ -26,6 +26,16 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
   const subscribersRef = useRef<Map<string, Set<(payload: unknown) => void>>>(new Map());
   const reconnectAttempts = useRef(0);
   const isManualCloseRef = useRef(false);
+  const connectRef = useRef<() => void>(() => undefined);
+
+  const scheduleReconnect = useCallback(() => {
+    const timeout = Math.min(1000 * Math.pow(2, reconnectAttempts.current), 30000);
+    reconnectAttempts.current += 1;
+
+    reconnectTimeoutRef.current = window.setTimeout(() => {
+      connectRef.current();
+    }, timeout);
+  }, []);
 
   const connect = useCallback(() => {
     if (wsRef.current?.readyState === WebSocket.OPEN || wsRef.current?.readyState === WebSocket.CONNECTING) {
@@ -52,7 +62,7 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
         if (subs) {
           subs.forEach(cb => cb(message.payload));
         }
-      } catch (err) {
+      } catch {
         // Ignore parse errors
       }
     };
@@ -67,12 +77,7 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      const timeout = Math.min(1000 * Math.pow(2, reconnectAttempts.current), 30000);
-      reconnectAttempts.current += 1;
-
-      reconnectTimeoutRef.current = window.setTimeout(() => {
-        connect();
-      }, timeout);
+      scheduleReconnect();
     };
 
     ws.onerror = () => {
@@ -80,7 +85,11 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
     };
 
     wsRef.current = ws;
-  }, []);
+  }, [scheduleReconnect]);
+
+  useEffect(() => {
+    connectRef.current = connect;
+  }, [connect]);
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -96,12 +105,15 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
         wsRef.current.close();
         wsRef.current = null;
       }
-      setConnectionStatus('disconnected');
       reconnectAttempts.current = 0;
       return;
     }
-    connect();
+    const connectTimer = window.setTimeout(() => {
+      connect();
+    }, 0);
+
     return () => {
+      clearTimeout(connectTimer);
       // Mark this as a manual close when cleaning up
       isManualCloseRef.current = true;
 
@@ -138,10 +150,4 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function useWebSocketContext() {
-  const context = useContext(WebSocketContext);
-  if (context === undefined) {
-    throw new Error('useWebSocketContext must be used within a WebSocketProvider');
-  }
-  return context;
-}
+export { WebSocketContext };

@@ -30,10 +30,11 @@ export async function schedulerRoutes(app: FastifyInstance): Promise<void> {
     {
       schema: {
         body: S.object()
-          .prop('name', S.string().minLength(1).maxLength(100).required())
-          .prop('cron_start', S.string().minLength(1).required())
-          .prop('duration_minutes', S.integer().minimum(1).maximum(24 * 60).required())
+          .prop('name', S.string().minLength(1).maxLength(100))
+          .prop('cron_start', S.string().minLength(1))
+          .prop('duration_minutes', S.integer().minimum(1).maximum(24 * 60))
           .prop('enabled', S.boolean())
+          .required(['name', 'cron_start', 'duration_minutes'])
           .additionalProperties(false),
       },
     },
@@ -64,12 +65,13 @@ export async function schedulerRoutes(app: FastifyInstance): Promise<void> {
     '/:id',
     {
       schema: {
-        params: S.object().prop('id', S.string().minLength(1).required()),
+        params: S.object().prop('id', S.string().minLength(1)).required(['id']).additionalProperties(false),
         body: S.object()
-          .prop('name', S.string().minLength(1).maxLength(100).required())
-          .prop('cron_start', S.string().minLength(1).required())
-          .prop('duration_minutes', S.integer().minimum(1).maximum(24 * 60).required())
-          .prop('enabled', S.boolean().required())
+          .prop('name', S.string().minLength(1).maxLength(100))
+          .prop('cron_start', S.string().minLength(1))
+          .prop('duration_minutes', S.integer().minimum(1).maximum(24 * 60))
+          .prop('enabled', S.boolean())
+          .required(['name', 'cron_start', 'duration_minutes', 'enabled'])
           .additionalProperties(false),
       },
     },
@@ -99,7 +101,7 @@ export async function schedulerRoutes(app: FastifyInstance): Promise<void> {
     '/:id',
     {
       schema: {
-        params: S.object().prop('id', S.string().minLength(1).required()),
+        params: S.object().prop('id', S.string().minLength(1)).required(['id']).additionalProperties(false),
       },
     },
     async (request, reply) => {

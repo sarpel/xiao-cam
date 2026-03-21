@@ -38,6 +38,11 @@ declare module '@fastify/jwt' {
 
 const app = Fastify({
   logger: true,
+  ajv: {
+    customOptions: {
+      strictTypes: false,
+    },
+  },
 });
 
 const sessionCookieOptions = {

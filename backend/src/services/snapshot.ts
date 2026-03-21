@@ -27,10 +27,10 @@ class SnapshotService {
     }
 
     this.timer = setInterval(() => {
-      void this.fetchAndSave();
+      void this.captureForSchedule();
     }, 60_000);
 
-    void this.fetchAndSave();
+    void this.captureForSchedule();
   }
 
   stopPeriodicCapture(): void {
@@ -50,23 +50,32 @@ class SnapshotService {
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 5_000);
-    let response: Response;
     try {
-      response = await fetch(`http://${config.esp32Ip}/capture`, { signal: controller.signal });
+      const response = await fetch(`http://${config.esp32Ip}/capture`, { signal: controller.signal });
       if (!response.ok) {
-        clearTimeout(timeoutId);
         throw new Error(`ESP32 snapshot failed with status ${response.status}`);
       }
 
       const arrayBuffer = await response.arrayBuffer();
+      await writeFile(filePath, Buffer.from(arrayBuffer));
+
+      eventBus.emit('snapshot:captured', { filePath, dateFolder, filename });
+
+      return { filePath, dateFolder, filename };
+    } catch (error) {
+      this.logger?.warn({ err: error }, 'Snapshot capture failed');
+      throw error;
     } finally {
       clearTimeout(timeoutId);
     }
-    await writeFile(filePath, Buffer.from(arrayBuffer));
+  }
 
-    eventBus.emit('snapshot:captured', { filePath, dateFolder, filename });
-
-    return { filePath, dateFolder, filename };
+  private async captureForSchedule(): Promise<void> {
+    try {
+      await this.fetchAndSave();
+    } catch {
+      // fetchAndSave already logs details; periodic capture should never crash process
+    }
   }
 
   async generateThumbnail(recordingPath: string, thumbnailPath: string): Promise<void> {

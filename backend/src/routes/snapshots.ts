@@ -44,8 +44,10 @@ export async function snapshotRoutes(app: FastifyInstance): Promise<void> {
     {
       schema: {
         params: S.object()
-          .prop('date', S.string().pattern('^\\d{4}-\\d{2}-\\d{2}$').required())
-          .prop('filename', S.string().pattern('^[a-zA-Z0-9_.-]+\\.jpg$').required()),
+          .prop('date', S.string().pattern('^\\d{4}-\\d{2}-\\d{2}$'))
+          .prop('filename', S.string().pattern('^[a-zA-Z0-9_.-]+\\.jpg$'))
+          .required(['date', 'filename'])
+          .additionalProperties(false),
       },
     },
     async (request, reply) => {

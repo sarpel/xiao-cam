@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useWebSocketContext } from '../contexts/WebSocketContext';
+import { useWebSocketContext } from '../hooks/useWebSocketContext';
 
 export function useWebSocket<T>(eventType: string) {
   const { subscribe, connectionStatus } = useWebSocketContext();

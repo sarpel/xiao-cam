@@ -246,8 +246,7 @@ class RecorderService {
 
   refreshMetadataForDate(dateFolder: string): void {
     const folderPath = join(config.recordingsDir, dateFolder);
-    let files: string[] = [];
-
+    let files: string[];
     try {
       files = readdirSync(folderPath).filter((entry) => entry.endsWith('.mp4'));
     } catch {

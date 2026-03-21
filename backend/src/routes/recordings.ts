@@ -1,13 +1,10 @@
 import { createReadStream, existsSync, rmSync, statSync } from 'node:fs';
 import { join, resolve, normalize, sep } from 'node:path';
-import { promisify } from 'node:util';
-import { execFile } from 'node:child_process';
 import type { FastifyInstance } from 'fastify';
 import { schemaBuilder as S } from '../lib/fluent-schema.js';
 import { getDb, type RecordingRow } from '../db.js';
 import { config } from '../config.js';
 import { requireAuth } from '../middleware/auth.js';
-const execFileAsync = promisify(execFile);
 
 interface DateParams {
   date: string;
@@ -92,7 +89,10 @@ export async function recordingsRoutes(app: FastifyInstance): Promise<void> {
     '/:date',
     {
       schema: {
-        params: S.object().prop('date', S.string().pattern('^\\d{4}-\\d{2}-\\d{2}$').required()),
+        params: S.object()
+          .prop('date', S.string().pattern('^\\d{4}-\\d{2}-\\d{2}$'))
+          .required(['date'])
+          .additionalProperties(false),
       },
     },
     async (request, reply) => {
@@ -116,8 +116,10 @@ export async function recordingsRoutes(app: FastifyInstance): Promise<void> {
     {
       schema: {
         params: S.object()
-          .prop('date', S.string().pattern('^\\d{4}-\\d{2}-\\d{2}$').required())
-          .prop('filename', S.string().pattern('^[a-zA-Z0-9_.-]+\\.mp4$').required()),
+          .prop('date', S.string().pattern('^\\d{4}-\\d{2}-\\d{2}$'))
+          .prop('filename', S.string().pattern('^[a-zA-Z0-9_.-]+\\.mp4$'))
+          .required(['date', 'filename'])
+          .additionalProperties(false),
       },
     },
     async (request, reply) => {
@@ -170,8 +172,10 @@ export async function recordingsRoutes(app: FastifyInstance): Promise<void> {
     {
       schema: {
         params: S.object()
-          .prop('date', S.string().pattern('^\\d{4}-\\d{2}-\\d{2}$').required())
-          .prop('filename', S.string().pattern('^[a-zA-Z0-9_.-]+\\.mp4$').required()),
+          .prop('date', S.string().pattern('^\\d{4}-\\d{2}-\\d{2}$'))
+          .prop('filename', S.string().pattern('^[a-zA-Z0-9_.-]+\\.mp4$'))
+          .required(['date', 'filename'])
+          .additionalProperties(false),
       },
     },
     async (request, reply) => {
@@ -203,7 +207,10 @@ export async function recordingsRoutes(app: FastifyInstance): Promise<void> {
     '/:date',
     {
       schema: {
-        params: S.object().prop('date', S.string().pattern('^\\d{4}-\\d{2}-\\d{2}$').required()),
+        params: S.object()
+          .prop('date', S.string().pattern('^\\d{4}-\\d{2}-\\d{2}$'))
+          .required(['date'])
+          .additionalProperties(false),
       },
     },
     async (request, reply) => {

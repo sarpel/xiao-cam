@@ -55,7 +55,7 @@ export function WebRtcStream({ muted, onFallback }: WebRtcStreamProps) {
         if (!mounted) return;
 
         await pc.setRemoteDescription(new RTCSessionDescription(answer));
-      } catch (err) {
+      } catch {
         if (mounted) {
           setError(true);
           onFallbackRef.current();

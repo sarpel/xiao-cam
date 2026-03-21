@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Edit2, Trash2 } from 'lucide-react';
-import { toast } from 'react-hot-toast';
 import { ScheduleRow as Schedule, schedulerApi } from '../../lib/api';
 import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
@@ -23,7 +22,6 @@ export function ScheduleList({ schedules, onRefresh }: ScheduleListProps) {
       onRefresh();
     } catch (err) {
       console.error('Failed to toggle schedule:', err);
-      toast.error('Zamanlama değiştirilirken hata oluştu');
     }
   };
 

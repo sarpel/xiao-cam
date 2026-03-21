@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useWebSocketContext, WsEvent } from '../../contexts/WebSocketContext';
+import { useWebSocketContext } from '../../hooks/useWebSocketContext';
+import { WsEvent } from '../../contexts/WebSocketContext';
 import { X, Info, AlertTriangle, CheckCircle } from 'lucide-react';
 import { clsx } from 'clsx';
 
@@ -24,20 +25,25 @@ export function EventToast() {
       id: `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
     };
 
-    setToasts(prev => {
-      const updated = [...prev, newToast];
-      // Hard limit enforcement - remove oldest if over limit
-      if (updated.length > MAX_TOASTS) {
-        return updated.slice(-MAX_TOASTS);
-      }
-      return updated;
-    });
+    const addTimer = window.setTimeout(() => {
+      setToasts((prev) => {
+        const updated = [...prev, newToast];
+        // Hard limit enforcement - remove oldest if over limit
+        if (updated.length > MAX_TOASTS) {
+          return updated.slice(-MAX_TOASTS);
+        }
+        return updated;
+      });
+    }, 0);
 
     const timer = setTimeout(() => {
       setToasts(prev => prev.filter(t => t.id !== newToast.id));
     }, TOAST_DURATION);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(addTimer);
+      clearTimeout(timer);
+    };
   }, [lastEvent]);
 
   const removeToast = (id: string) => {
