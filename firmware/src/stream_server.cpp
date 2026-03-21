@@ -6,10 +6,6 @@
 
 #include "auth_middleware.h"
 
-#include <Arduino.h>
-#include <ESPAsyncWebServer.h>
-#include <esp_camera.h>
-
 #ifndef RESPONSE_TRY_AGAIN
 #define RESPONSE_TRY_AGAIN static_cast<size_t>(-1)
 #endif

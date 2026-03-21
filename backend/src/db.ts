@@ -66,9 +66,6 @@ CREATE TABLE IF NOT EXISTS schedules (
   created_at TEXT DEFAULT CURRENT_TIMESTAMP,
   updated_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
-
--- Index for enabled schedules
-CREATE INDEX IF NOT EXISTS idx_schedules_enabled ON schedules(enabled);
 `;
 
 export function initDb(): Database.Database {

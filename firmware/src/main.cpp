@@ -8,6 +8,8 @@
 #include "auth_middleware.h"
 #include "camera_config.h"
 #include "capture_handler.h"
+#include "config_portal.h"
+#include "device_config.h"
 #include "status_handler.h"
 #include "stream_server.h"
 #include "wifi_manager.h"
@@ -64,19 +66,25 @@ void init_camera_or_restart()
 void init_mdns()
 {
   Serial.println("[Init] mDNS start");
-  if (!MDNS.begin("esp32cam"))
+  const DeviceConfig &cfg = device_config_get();
+  if (!MDNS.begin(cfg.ota_hostname))
   {
     Serial.println("[Init] mDNS failed");
     return;
   }
   MDNS.addService("http", "tcp", 80);
-  Serial.println("[Init] mDNS ready: esp32cam.local");
+  Serial.printf("[Init] mDNS ready: %s.local\n", cfg.ota_hostname);
 }
 
 void init_ota()
 {
   Serial.println("[Init] OTA start");
-  ArduinoOTA.setPassword(OTA_PASSWORD);
+  const DeviceConfig &cfg = device_config_get();
+  ArduinoOTA.setHostname(cfg.ota_hostname);
+  if (strlen(cfg.ota_password) != 0)
+  {
+    ArduinoOTA.setPassword(cfg.ota_password);
+  }
   ArduinoOTA.onStart([]()
                      { Serial.println("[OTA] Start"); });
   ArduinoOTA.onEnd([]()
@@ -92,19 +100,29 @@ void init_ota()
 void init_routes()
 {
   Serial.println("[Init] Registering routes");
+  config_portal_register_routes(&g_server);
   stream_register_routes(&g_server);
   capture_register_routes(&g_server);
   audio_register_routes(&g_server);
   status_register_routes(&g_server);
 
   g_server.on("/", HTTP_GET, [](AsyncWebServerRequest *request)
-              { request->send(200, "text/plain",
+              {
+                if (wifi_is_captive_portal_active())
+                {
+                  request->redirect("/config");
+                  return;
+                }
+                request->send(200, "text/plain",
                               "ESP32S3 Sense\n"
                               "Endpoints:\n"
+                              "  /config\n"
+                              "  /config/json\n"
                               "  /stream\n"
                               "  /capture\n"
                               "  /audio\n"
-                              "  /status\n"); });
+                              "  /status\n");
+              });
 }
 
 void setup()
@@ -114,9 +132,10 @@ void setup()
   Serial.println();
   Serial.println("[Boot] XIAO ESP32S3 Sense firmware starting");
 
-  // TODO: Implement auth::init() if authentication is needed
-  // Serial.println("[Init] Auth system start");
-  // auth::init();
+  device_config_init();
+
+  Serial.println("[Init] Auth system start");
+  auth::init();
 
   init_camera_or_restart();
 

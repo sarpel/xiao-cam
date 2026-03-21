@@ -1,5 +1,35 @@
 /.full-review
 /.serena
-/IMPLEMENTATION_PLAN.md
+IMPLEMENTATION_PLAN.md
 node_modules
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Build outputs
+dist/
+build/
+
+# OS
+.DS_Store
+Thumbs.db
+firmware/.cache
+# Editor
+.vscode/settings.json
+*.swp
+*.swo
+
+# Logs
+*.log
+logs/
+
+# Runtime data
+snapshots/
+recordings/
+
+# TypeScript build info
+*.tsbuildinfo
+
 

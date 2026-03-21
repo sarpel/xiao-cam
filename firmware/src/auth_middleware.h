@@ -4,16 +4,10 @@
 #include <ESPAsyncWebServer.h>
 #include <mbedtls/md5.h>
 
+#include "device_config.h"
+
 namespace auth
 {
-
-#ifndef AUTH_USERNAME
-#define AUTH_USERNAME "sarpel"
-#endif
-
-#ifndef AUTH_PASSWORD
-#define AUTH_PASSWORD "penguen1988"
-#endif
 
 #ifndef AUTH_COOKIE_NAME
 #define AUTH_COOKIE_NAME "esp32session"
@@ -190,7 +184,8 @@ namespace auth
   // Check credentials
   inline bool check_credentials(const char *user, const char *pass)
   {
-    return strcmp(user, AUTH_USERNAME) == 0 && strcmp(pass, AUTH_PASSWORD) == 0;
+    const DeviceConfig &cfg = device_config_get();
+    return strcmp(user, cfg.auth_username) == 0 && strcmp(pass, cfg.auth_password) == 0;
   }
 
   // Main auth check - returns true if authenticated

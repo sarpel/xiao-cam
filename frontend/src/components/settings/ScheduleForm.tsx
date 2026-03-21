@@ -25,9 +25,16 @@ export function ScheduleForm({ isOpen, onClose, schedule, onSuccess }: ScheduleF
   useEffect(() => {
     if (schedule) {
       setName(schedule.name);
-      const { days: parsedDays, startTime: parsedTime } = parseCron(schedule.cron_start);
-      setDays(parsedDays);
-      setStartTime(parsedTime);
+      try {
+        const { days: parsedDays, startTime: parsedTime } = parseCron(schedule.cron_start);
+        setDays(parsedDays);
+        setStartTime(parsedTime);
+      } catch (error) {
+        console.error('Failed to parse cron string:', schedule.cron_start, error);
+        // Fall back to default values if parsing fails
+        setDays([1, 2, 3, 4, 5]);
+        setStartTime('09:00');
+      }
       setDurationMinutes(schedule.duration_minutes);
       setEnabled(schedule.enabled === 1);
     } else {
