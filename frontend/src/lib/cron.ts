@@ -21,20 +21,42 @@ export function parseCron(cron: string): { days: number[]; startTime: string } {
   // Parse days (0-6, where 0 is Sunday)
   const days: number[] = [];
   if (dayField) {
-    // Handle ranges like "1-5"
-    if (dayField.includes('-')) {
-      const [start, end] = dayField.split('-').map(Number);
-      for (let i = start; i <= end; i++) {
-        days.push(i);
+    // Split by commas for combined lists like "1-3,5,7"
+    const tokens = dayField.split(',').map(t => t.trim());
+
+    for (const token of tokens) {
+      // Handle all days wildcard
+      if (token === '*') {
+        days.push(0, 1, 2, 3, 4, 5, 6);
+        continue;
       }
-    } else if (dayField.includes(',')) {
-      // Handle lists like "1,3,5"
-      days.push(...dayField.split(',').map(Number));
-    } else if (dayField === '*') {
-      // All days
-      days.push(0, 1, 2, 3, 4, 5, 6);
-    } else {
-      days.push(Number(dayField));
+
+      // Handle ranges like "1-5" or reversed "5-1"
+      if (token.includes('-')) {
+        const [startStr, endStr] = token.split('-');
+        const start = Number(startStr.trim());
+        const end = Number(endStr.trim());
+
+        // Validate both parts are numbers
+        if (Number.isNaN(start) || Number.isNaN(end)) {
+          continue;
+        }
+
+        // Handle reversed ranges by swapping if needed
+        const rangeStart = Math.min(start, end);
+        const rangeEnd = Math.max(start, end);
+
+        for (let i = rangeStart; i <= rangeEnd; i++) {
+          days.push(i);
+        }
+      } else {
+        // Handle single day numbers
+        const dayNum = Number(token);
+        if (Number.isFinite(dayNum) && !Number.isNaN(dayNum)) {
+          days.push(dayNum);
+        }
+        // Ignore NaN entries
+      }
     }
   }
 
@@ -51,17 +73,42 @@ export function parseCron(cron: string): { days: number[]; startTime: string } {
  * Example: days: [1,2,3,4,5], startTime: "09:30" -> "30 9 * * 1-5"
  */
 export function toCron(days: number[], startTime: string): string {
-  const [hh, mm] = startTime.split(':').map(Number);
-  
+  // Validate startTime before building cron
+  const startTimeParts = startTime.split(':');
+  if (startTimeParts.length !== 2) {
+    throw new Error(`Invalid startTime format: "${startTime}". Expected "HH:MM".`);
+  }
+
+  const hh = Number(startTimeParts[0]);
+  const mm = Number(startTimeParts[1]);
+
+  if (!Number.isFinite(hh) || !Number.isFinite(mm)) {
+    throw new Error(`Invalid time values in startTime: "${startTime}". Hours and minutes must be numbers.`);
+  }
+
+  if (hh < 0 || hh > 23) {
+    throw new Error(`Invalid hour in startTime: "${startTime}". Hour must be 0-23.`);
+  }
+
+  if (mm < 0 || mm > 59) {
+    throw new Error(`Invalid minute in startTime: "${startTime}". Minute must be 0-59.`);
+  }
+
   // Sort and format days
   const sortedDays = [...days].sort((a, b) => a - b);
-  
+
   // Convert to cron day format
   let dayField: string;
   if (sortedDays.length === 7) {
     dayField = '*';
-  } else if (sortedDays.length === 5 && sortedDays[0] === 1 && sortedDays[4] === 5) {
-    dayField = '1-5'; // Weekdays shorthand
+  } else if (sortedDays.length === 5) {
+    // Verify we have exactly weekdays 1-5 with no duplicates
+    const uniqueDays = Array.from(new Set(sortedDays)).sort((a, b) => a - b);
+    if (uniqueDays.length === 5 && uniqueDays.every((d, i) => d === i + 1)) {
+      dayField = '1-5'; // Weekdays shorthand
+    } else {
+      dayField = sortedDays.join(',');
+    }
   } else {
     dayField = sortedDays.join(',');
   }

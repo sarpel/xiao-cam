@@ -48,8 +48,8 @@ export function ScheduleForm({ isOpen, onClose, schedule, onSuccess }: ScheduleF
   }, [schedule, isOpen]);
 
   const toggleDay = (dayIndex: number) => {
-    setDays(prev => 
-      prev.includes(dayIndex) 
+    setDays(prev =>
+      prev.includes(dayIndex)
         ? prev.filter(d => d !== dayIndex)
         : [...prev, dayIndex].sort()
     );
@@ -71,11 +71,11 @@ export function ScheduleForm({ isOpen, onClose, schedule, onSuccess }: ScheduleF
 
     try {
       const cron_start = toCron(days, startTime);
-      const payload = { 
-        name, 
-        cron_start, 
-        duration_minutes: durationMinutes, 
-        enabled: enabled ? 1 : 0 
+      const payload = {
+        name,
+        cron_start,
+        duration_minutes: durationMinutes,
+        enabled: enabled ? 1 : 0
       };
       if (schedule) {
         await schedulerApi.update(schedule.id, payload);

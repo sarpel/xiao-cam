@@ -13,28 +13,46 @@ namespace auth
 #define AUTH_COOKIE_NAME "esp32session"
 #endif
 
-  // Session expires in 1 year (never ask again)
-  constexpr uint32_t kSessionExpiryDays = 365;
-  constexpr uint32_t kSessionExpirySec = kSessionExpiryDays * 24 * 60 * 60;
+  static constexpr size_t kMaxSessions = 4;
+  static constexpr uint64_t kSessionExpirySec = 3600; // 1 hour
 
-  // Session storage (simple in-memory map)
   struct Session
   {
-    char token[33]; // MD5 hex + null
-    uint32_t expiry;
+    char token[33]; // 32 hex chars + null terminator
+    uint64_t expiry;
   };
 
-  constexpr size_t kMaxSessions = 8;
   extern Session g_sessions[kMaxSessions];
 
   // Generate random session token
   inline void generate_session_token(char *out, size_t len)
   {
     const char charset[] = "0123456789abcdef";
-    const uint32_t seed = esp_random();
+    if (len == 0)
+    {
+      return;
+    }
+
+    // Track random bytes remaining in current 32-bit value
+    uint32_t random_bytes = esp_random();
+    uint8_t bytes_remaining = 4;
+
     for (size_t i = 0; i < len - 1; ++i)
     {
-      out[i] = charset[(seed + i * 17) % 16];
+      // Refill random bytes if we've exhausted the current value
+      if (bytes_remaining == 0)
+      {
+        random_bytes = esp_random();
+        bytes_remaining = 4;
+      }
+
+      // Use 4 bits (0-15) from the random bytes for charset index
+      uint8_t index = (random_bytes & 0x0F);
+      out[i] = charset[index];
+
+      // Shift to get next 4 bits
+      random_bytes >>= 4;
+      bytes_remaining -= 1;
     }
     out[len - 1] = '\0';
   }
@@ -89,7 +107,10 @@ namespace auth
     {
       return false;
     }
-    const uint32_t now = millis() / 1000;
+    // Use esp_timer_get_time() instead of millis() to avoid 49-day overflow
+    // Note: This returns device uptime, not wall-clock time. For production
+    // use with long-running sessions, consider adding NTP sync to get true epoch time.
+    const uint64_t now = esp_timer_get_time() / 1000000ULL;
     for (size_t i = 0; i < kMaxSessions; ++i)
     {
       if (strcmp(g_sessions[i].token, token) == 0 && g_sessions[i].expiry > now)
@@ -105,8 +126,8 @@ namespace auth
   {
     // Find expired slot or oldest
     size_t slot = 0;
-    uint32_t oldest_expiry = UINT32_MAX;
-    const uint32_t now = millis() / 1000;
+    uint64_t oldest_expiry = UINT64_MAX;
+    const uint64_t now = esp_timer_get_time() / 1000000ULL;
 
     for (size_t i = 0; i < kMaxSessions; ++i)
     {
@@ -155,7 +176,7 @@ namespace auth
   }
 
   // Parse Basic Auth header
-  inline bool parse_basic_auth(const String &auth_header, char *out_user, char *out_pass, size_t out_len)
+  inline bool parse_basic_auth(const String &auth_header, char *out_user, char *out_pass, size_t user_buf_len, size_t pass_buf_len)
   {
     if (!auth_header.startsWith("Basic "))
     {
@@ -170,22 +191,49 @@ namespace auth
     }
     const String user = decoded.substring(0, sep);
     const String pass = decoded.substring(sep + 1);
-    if (user.length() >= static_cast<int>(out_len) || pass.length() >= static_cast<int>(out_len))
+    if (user.length() >= static_cast<int>(user_buf_len) || pass.length() >= static_cast<int>(pass_buf_len))
     {
       return false;
     }
-    strncpy(out_user, user.c_str(), out_len - 1);
-    out_user[out_len - 1] = '\0';
-    strncpy(out_pass, pass.c_str(), out_len - 1);
-    out_pass[out_len - 1] = '\0';
+    strncpy(out_user, user.c_str(), user_buf_len - 1);
+    out_user[user_buf_len - 1] = '\0';
+    strncpy(out_pass, pass.c_str(), pass_buf_len - 1);
+    out_pass[pass_buf_len - 1] = '\0';
     return true;
   }
 
-  // Check credentials
+  // Constant-time string comparison to prevent timing attacks
+  inline bool constant_time_equals(const char *a, const char *b)
+  {
+    if (a == nullptr || b == nullptr)
+    {
+      return a == b;
+    }
+
+    size_t len_a = strlen(a);
+    size_t len_b = strlen(b);
+
+    // If lengths don't match, they're definitely not equal
+    // But we still compute the XOR to maintain constant time
+    size_t max_len = len_a > len_b ? len_a : len_b;
+    uint8_t result = (len_a == len_b) ? 0xFF : 0x00;
+
+    for (size_t i = 0; i < max_len; ++i)
+    {
+      uint8_t char_a = (i < len_a) ? static_cast<uint8_t>(a[i]) : 0;
+      uint8_t char_b = (i < len_b) ? static_cast<uint8_t>(b[i]) : 0;
+      result &= (char_a ^ char_b);
+    }
+
+    return result == 0xFF;
+  }
+
+  // Check credentials (timing-safe)
   inline bool check_credentials(const char *user, const char *pass)
   {
     const DeviceConfig &cfg = device_config_get();
-    return strcmp(user, cfg.auth_username) == 0 && strcmp(pass, cfg.auth_password) == 0;
+    return constant_time_equals(user, cfg.auth_username) &&
+           constant_time_equals(pass, cfg.auth_password);
   }
 
   // Main auth check - returns true if authenticated
@@ -215,7 +263,7 @@ namespace auth
     {
       char user[32];
       char pass[64];
-      if (parse_basic_auth(auth_header->value(), user, pass, sizeof(user)))
+      if (parse_basic_auth(auth_header->value(), user, pass, sizeof(user), sizeof(pass)))
       {
         if (check_credentials(user, pass))
         {

@@ -47,7 +47,8 @@
 #error "AUTH_PASSWORD must be defined at compile time via build configuration"
 #endif
 
-struct DeviceConfig {
+struct DeviceConfig
+{
   char wifi_ssid[33];
   char wifi_pass[65];
   char wifi_static_ip[16];
