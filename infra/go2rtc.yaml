@@ -5,7 +5,8 @@ streams:
     - http://192.168.1.100/stream    # MJPEG from ESP32
   esp32cam_full:
     - ffmpeg:esp32cam#video=h264     # H264 transcode for MSE/WebRTC
-    - http://192.168.1.100/audio     # Audio from ESP32 PDM mic
+    # Audio is temporarily disabled on the firmware side — re-enable when firmware audio is restored:
+    # - http://192.168.1.100/audio
 
 api:
   listen: ":1984"

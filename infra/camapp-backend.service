@@ -13,7 +13,6 @@ User=camapp
 Group=camapp
 Environment=NODE_ENV=production
 Environment=PORT=3001
-Environment=JWT_SECRET=CHANGE_ME_USE_openssl_rand_hex_32
 Environment=ESP32_IP=192.168.1.100
 Environment=GO2RTC_URL=http://127.0.0.1:1984
 Environment=RECORDINGS_DIR=/opt/camapp/recordings
@@ -21,6 +20,10 @@ Environment=SNAPSHOTS_DIR=/opt/camapp/snapshots
 Environment=DATA_DIR=/opt/camapp/data
 Environment=RETENTION_DAYS=14
 Environment=DISK_WARNING_GB=5
+# Secrets (JWT_SECRET etc.) are loaded from a restricted file to prevent exposure via 'systemctl show'.
+# Create /etc/camapp/env with mode 0600, owner camapp:camapp:
+#   JWT_SECRET=<output of: openssl rand -hex 32>
+EnvironmentFile=/etc/camapp/env
 
 [Install]
 WantedBy=multi-user.target

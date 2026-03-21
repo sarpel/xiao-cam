@@ -19,6 +19,8 @@ export function RecordingCalendar({ availableDates }: RecordingCalendarProps) {
   const days = Array.from({ length: daysInMonth }, (_, i) => currentMonth.date(i + 1));
   const blanks = Array.from({ length: firstDayOfMonth }, (_, i) => i);
 
+  const dateFolders = availableDates.map(d => d.date_folder);
+
   const nextMonth = () => setCurrentMonth(prev => prev.add(1, 'month'));
   const prevMonth = () => setCurrentMonth(prev => prev.subtract(1, 'month'));
 
@@ -78,4 +80,3 @@ export function RecordingCalendar({ availableDates }: RecordingCalendarProps) {
     </div>
   );
 }
-  const dateFolders = availableDates.map((entry) => entry.date_folder);

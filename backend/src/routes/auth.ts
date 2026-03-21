@@ -20,8 +20,9 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     {
       schema: {
         body: S.object()
-          .prop('username', S.string().minLength(1).maxLength(64).required())
-          .prop('password', S.string().minLength(1).maxLength(256).required())
+          .prop('username', S.string().minLength(1).maxLength(64))
+          .prop('password', S.string().minLength(1).maxLength(256))
+          .required(['username', 'password'])
           .additionalProperties(false),
       },
       config: {
@@ -76,8 +77,9 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       preHandler: requireAuth,
       schema: {
         body: S.object()
-          .prop('currentPassword', S.string().minLength(1).required())
-          .prop('newPassword', S.string().minLength(8).maxLength(256).required())
+          .prop('currentPassword', S.string().minLength(1))
+          .prop('newPassword', S.string().minLength(8).maxLength(256))
+          .required(['currentPassword', 'newPassword'])
           .additionalProperties(false),
       },
     },

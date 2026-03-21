@@ -1,7 +1,5 @@
 import { createReadStream, existsSync, rmSync, statSync } from 'node:fs';
-import { join } from 'node:path';
-import { resolve } from 'node:path';
-import { execSync } from 'node:child_process';
+import { join, resolve, normalize, sep } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { schemaBuilder as S } from '../lib/fluent-schema.js';
 import { getDb, type RecordingRow } from '../db.js';
@@ -29,14 +27,17 @@ interface StatRow {
   oldest_date: string | null;
 }
 
-function getDiskFreeMb(path: string): number {
-  const output = execSync(`df -k "${path}"`).toString().trim().split('\n');
-  const line = output[output.length - 1] ?? '';
-  const columns = line.split(/\s+/);
-  const availableKb = Number(columns[3]) || 0;
-  return Number((availableKb / 1024).toFixed(2));
+function isPathSafe(filePath: string, baseDir: string): boolean {
+  const normalizedFile = normalize(resolve(filePath));
+  const normalizedBase = normalize(resolve(baseDir));
+  
+  const baseWithSep = normalizedBase.endsWith(sep) 
+    ? normalizedBase 
+    : normalizedBase + sep;
+  
+  return normalizedFile.startsWith(baseWithSep) 
+    || normalizedFile === normalizedBase;
 }
-
 export async function recordingsRoutes(app: FastifyInstance): Promise<void> {
   app.addHook('preHandler', requireAuth);
 
@@ -49,7 +50,7 @@ export async function recordingsRoutes(app: FastifyInstance): Promise<void> {
            FROM recordings
            GROUP BY date_folder
            ORDER BY date_folder DESC`
-        )
+)
         .all();
 
       reply.send(rows);
@@ -69,7 +70,7 @@ export async function recordingsRoutes(app: FastifyInstance): Promise<void> {
             COALESCE(SUM(file_size_bytes), 0) AS total_size,
             MIN(date_folder) AS oldest_date
            FROM recordings`
-        )
+)
         .get();
 
       const totalSizeMb = Number(((stat?.total_size || 0) / (1024 * 1024)).toFixed(2));
@@ -77,7 +78,6 @@ export async function recordingsRoutes(app: FastifyInstance): Promise<void> {
         total_count: stat?.total_count || 0,
         total_size_mb: totalSizeMb,
         oldest_date: stat?.oldest_date || null,
-        disk_free_mb: getDiskFreeMb(config.recordingsDir),
       });
     } catch (error) {
       app.log.error({ err: error }, 'Failed to get recording stats');
@@ -89,7 +89,10 @@ export async function recordingsRoutes(app: FastifyInstance): Promise<void> {
     '/:date',
     {
       schema: {
-        params: S.object().prop('date', S.string().pattern('^\\d{4}-\\d{2}-\\d{2}$').required()),
+        params: S.object()
+          .prop('date', S.string().pattern('^\\d{4}-\\d{2}-\\d{2}$'))
+          .required(['date'])
+          .additionalProperties(false),
       },
     },
     async (request, reply) => {
@@ -113,14 +116,15 @@ export async function recordingsRoutes(app: FastifyInstance): Promise<void> {
     {
       schema: {
         params: S.object()
-          .prop('date', S.string().pattern('^\\d{4}-\\d{2}-\\d{2}$').required())
-          .prop('filename', S.string().pattern('^[a-zA-Z0-9_.-]+\\.mp4$').required()),
+          .prop('date', S.string().pattern('^\\d{4}-\\d{2}-\\d{2}$'))
+          .prop('filename', S.string().pattern('^[a-zA-Z0-9_.-]+\\.mp4$'))
+          .required(['date', 'filename'])
+          .additionalProperties(false),
       },
     },
     async (request, reply) => {
       const filePath = join(config.recordingsDir, request.params.date, request.params.filename);
-      const resolved = resolve(filePath);
-      if (!resolved.startsWith(resolve(config.recordingsDir))) {
+      if (!isPathSafe(filePath, config.recordingsDir)) {
         reply.code(400).send({ error: 'Invalid filename', statusCode: 400 });
         return;
       }
@@ -168,15 +172,16 @@ export async function recordingsRoutes(app: FastifyInstance): Promise<void> {
     {
       schema: {
         params: S.object()
-          .prop('date', S.string().pattern('^\\d{4}-\\d{2}-\\d{2}$').required())
-          .prop('filename', S.string().pattern('^[a-zA-Z0-9_.-]+\\.mp4$').required()),
+          .prop('date', S.string().pattern('^\\d{4}-\\d{2}-\\d{2}$'))
+          .prop('filename', S.string().pattern('^[a-zA-Z0-9_.-]+\\.mp4$'))
+          .required(['date', 'filename'])
+          .additionalProperties(false),
       },
     },
     async (request, reply) => {
       try {
         const filePath = join(config.recordingsDir, request.params.date, request.params.filename);
-        const resolved = resolve(filePath);
-        if (!resolved.startsWith(resolve(config.recordingsDir))) {
+        if (!isPathSafe(filePath, config.recordingsDir)) {
           reply.code(400).send({ error: 'Invalid filename', statusCode: 400 });
           return;
         }
@@ -202,7 +207,10 @@ export async function recordingsRoutes(app: FastifyInstance): Promise<void> {
     '/:date',
     {
       schema: {
-        params: S.object().prop('date', S.string().pattern('^\\d{4}-\\d{2}-\\d{2}$').required()),
+        params: S.object()
+          .prop('date', S.string().pattern('^\\d{4}-\\d{2}-\\d{2}$'))
+          .required(['date'])
+          .additionalProperties(false),
       },
     },
     async (request, reply) => {

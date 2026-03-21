@@ -11,6 +11,10 @@ export function WebRtcStream({ muted, onFallback }: WebRtcStreamProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState(false);
   const pcRef = useRef<RTCPeerConnection | null>(null);
+  // Store onFallback in a ref to avoid restarting the WebRTC connection when the parent
+  // re-renders and passes a new inline arrow function reference.
+  const onFallbackRef = useRef(onFallback);
+  onFallbackRef.current = onFallback;
 
   useEffect(() => {
     let mounted = true;
@@ -51,10 +55,10 @@ export function WebRtcStream({ muted, onFallback }: WebRtcStreamProps) {
         if (!mounted) return;
 
         await pc.setRemoteDescription(new RTCSessionDescription(answer));
-      } catch (err) {
+      } catch {
         if (mounted) {
           setError(true);
-          onFallback();
+          onFallbackRef.current();
         }
       }
     };
@@ -67,7 +71,7 @@ export function WebRtcStream({ muted, onFallback }: WebRtcStreamProps) {
         pcRef.current.close();
       }
     };
-  }, [onFallback]);
+  }, []); // stable: onFallbackRef.current is always up-to-date without causing reconnects
 
   if (error) {
     return (

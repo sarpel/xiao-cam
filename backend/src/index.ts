@@ -6,8 +6,13 @@ import rateLimit from '@fastify/rate-limit';
 import staticPlugin from '@fastify/static';
 import proxy from '@fastify/http-proxy';
 import websocket from '@fastify/websocket';
-import { appendFileSync, existsSync, mkdirSync, statSync, truncateSync } from 'node:fs';
+import { appendFile, stat, truncate, existsSync, mkdirSync } from 'node:fs';
+import { promisify } from 'node:util';
 import { join } from 'node:path';
+
+const appendFileAsync = promisify(appendFile);
+const statAsync = promisify(stat);
+const truncateAsync = promisify(truncate);
 import { config, ensureDataDirectories } from './config.js';
 import { closeDb, initDb } from './db.js';
 import { requireAuth } from './middleware/auth.js';
@@ -33,6 +38,11 @@ declare module '@fastify/jwt' {
 
 const app = Fastify({
   logger: true,
+  ajv: {
+    customOptions: {
+      strictTypes: false,
+    },
+  },
 });
 
 const sessionCookieOptions = {
@@ -56,20 +66,28 @@ async function setupApp(): Promise<void> {
   initDb();
   const logFilePath = join(config.dataDir, 'backend.log');
 
-  const writeLogLine = (line: string): void => {
-    if (existsSync(logFilePath) && statSync(logFilePath).size > 10 * 1024 * 1024) {
-      truncateSync(logFilePath, 0);
+  const writeLogLine = async (line: string): Promise<void> => {
+    try {
+      const fileStat = await statAsync(logFilePath).catch(() => null);
+      if (fileStat && fileStat.size > 10 * 1024 * 1024) {
+        await truncateAsync(logFilePath, 0);
+      }
+      await appendFileAsync(logFilePath, `${line}\n`, { encoding: 'utf8' });
+    } catch {
+      // Non-critical: log write failures should not crash the server
     }
-    appendFileSync(logFilePath, `${line}\n`, { encoding: 'utf8' });
   };
 
   app.addHook('onRequest', async (request) => {
-    writeLogLine(`${new Date().toISOString()} REQUEST ${request.method} ${request.url}`);
+    // Log only the path (not query strings) to avoid capturing sensitive query parameters
+    const urlPath = request.url.split('?')[0];
+    void writeLogLine(`${new Date().toISOString()} REQUEST ${request.method} ${urlPath}`);
   });
 
   app.addHook('onResponse', async (request, reply) => {
-    writeLogLine(
-      `${new Date().toISOString()} RESPONSE ${request.method} ${request.url} ${reply.statusCode}`
+    const urlPath = request.url.split('?')[0];
+    void writeLogLine(
+      `${new Date().toISOString()} RESPONSE ${request.method} ${urlPath} ${reply.statusCode}`
     );
   });
 
@@ -78,7 +96,7 @@ async function setupApp(): Promise<void> {
   });
 
   await app.register(cors, {
-    origin: config.isProduction ? config.allowedOrigins : true,
+    origin: config.isProduction ? config.allowedOrigins : config.allowedOrigins,
     credentials: true,
   });
 

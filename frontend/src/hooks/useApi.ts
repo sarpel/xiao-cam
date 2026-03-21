@@ -12,8 +12,12 @@ export function useApi<T>(
   const { enabled = true, refetchInterval } = options;
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<Error | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(enabled);
   const mountedRef = useRef(true);
+  // Store fetcher in a ref so that inline arrow functions passed by callers do not
+  // cause execute to be recreated on every render, which would restart the polling interval.
+  const fetcherRef = useRef(fetcher);
+  fetcherRef.current = fetcher;
 
   useEffect(() => {
     return () => {
@@ -27,21 +31,22 @@ export function useApi<T>(
       setLoading(true);
       if (!mountedRef.current) return;
       setError(null);
-      const result = await fetcher();
+      const result = await fetcherRef.current();
       if (!mountedRef.current) return;
       setData(result);
     } catch (err) {
       if (!mountedRef.current) return;
       setError(err instanceof Error ? err : new Error(String(err)));
     } finally {
-      if (!mountedRef.current) return;
-      setLoading(false);
+      if (mountedRef.current) {
+        setLoading(false);
+      }
     }
-  }, [fetcher]);
+  }, []); // stable: fetcherRef is always current without being a dependency
 
   useEffect(() => {
     if (!enabled) return;
-    
+
     execute();
 
     if (refetchInterval) {

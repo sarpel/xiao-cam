@@ -74,7 +74,14 @@ class HealthService {
     const prevOnline = this.esp32Status.online;
 
     try {
-      const res = await fetch(`http://${config.esp32Ip}/status`);
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5_000);
+      let res: Response;
+      try {
+        res = await fetch(`http://${config.esp32Ip}/status`, { signal: controller.signal });
+      } finally {
+        clearTimeout(timeoutId);
+      }
       if (!res.ok) {
         throw new Error(`ESP32 status endpoint returned ${res.status}`);
       }
@@ -113,7 +120,14 @@ class HealthService {
 
   private async checkGo2Rtc(): Promise<void> {
     try {
-      const res = await fetch(`${config.go2rtcUrl}/api/streams`);
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5_000);
+      let res: Response;
+      try {
+        res = await fetch(`${config.go2rtcUrl}/api/streams`, { signal: controller.signal });
+      } finally {
+        clearTimeout(timeoutId);
+      }
       if (!res.ok) {
         throw new Error(`go2rtc health endpoint returned ${res.status}`);
       }

@@ -1,10 +1,11 @@
-import { useCallback, useMemo } from 'react';
+import { useMemo } from 'react';
 import { Wifi, HardDrive, Clock, Circle } from 'lucide-react';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { useApi } from '../../hooks/useApi';
 import { useWebSocket } from '../../hooks/useWebSocket';
 import { systemApi, recordingsApi, recorderApi, schedulerApi, RecorderStatus } from '../../lib/api';
+import { formatBytes } from '../../lib/format';
 import { Link } from 'react-router-dom';
 
 export function StatusCards() {
@@ -27,17 +28,9 @@ export function StatusCards() {
       }
       refetchRecorder();
     } catch (err) {
-      // Error handled by api
+      console.error('Failed to toggle recording:', err);
     }
   };
-
-  const formatBytes = useCallback((bytes: number) => {
-    if (bytes === 0) return '0 B';
-    const k = 1024;
-    const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-  }, []);
 
   const diskUsedMb = diskStats?.total_size_mb ?? 0;
   const diskFreeMb = diskStats?.disk_free_mb ?? 0;

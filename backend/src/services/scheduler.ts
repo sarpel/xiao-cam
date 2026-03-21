@@ -14,6 +14,7 @@ export interface ScheduleInput {
 
 class SchedulerService {
   private readonly jobs = new Map<string, ScheduledTask>();
+  private readonly stopTimeouts = new Map<string, NodeJS.Timeout>();
   private logger: FastifyBaseLogger | null = null;
 
   init(logger: FastifyBaseLogger): void {
@@ -33,6 +34,10 @@ class SchedulerService {
       job.stop();
     }
     this.jobs.clear();
+    for (const timeout of this.stopTimeouts.values()) {
+      clearTimeout(timeout);
+    }
+    this.stopTimeouts.clear();
   }
 
   list(): ScheduleRow[] {
@@ -137,9 +142,11 @@ class SchedulerService {
 
     try {
       await recorderService.start();
-      setTimeout(() => {
+      const stopTimeout = setTimeout(() => {
+        this.stopTimeouts.delete(schedule.id);
         void recorderService.stop();
       }, schedule.duration_minutes * 60_000);
+      this.stopTimeouts.set(schedule.id, stopTimeout);
     } catch (error) {
       this.logger?.error({ err: error, scheduleId: schedule.id }, 'Failed to run schedule');
     }

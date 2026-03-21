@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT NOT NULL,
   created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
+
 CREATE TABLE IF NOT EXISTS recordings (
   id TEXT PRIMARY KEY,
   filename TEXT NOT NULL,
@@ -51,6 +52,11 @@ CREATE TABLE IF NOT EXISTS recordings (
   has_audio INTEGER DEFAULT 0,
   created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Indexes for performance
+CREATE INDEX IF NOT EXISTS idx_recordings_date_folder ON recordings(date_folder);
+CREATE INDEX IF NOT EXISTS idx_recordings_start_time ON recordings(start_time);
+
 CREATE TABLE IF NOT EXISTS schedules (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,

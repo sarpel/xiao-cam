@@ -4,6 +4,7 @@ import { ScheduleRow as Schedule, schedulerApi } from '../../lib/api';
 import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { ScheduleForm } from './ScheduleForm';
+import { parseCron } from '../../lib/cron';
 
 interface ScheduleListProps {
   schedules: Schedule[];
@@ -13,14 +14,14 @@ interface ScheduleListProps {
 export function ScheduleList({ schedules, onRefresh }: ScheduleListProps) {
   const [editingSchedule, setEditingSchedule] = useState<Schedule | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
-  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const handleToggle = async (schedule: Schedule) => {
     try {
       await schedulerApi.update(schedule.id, { enabled: schedule.enabled === 1 ? 0 : 1 });
       onRefresh();
     } catch (err) {
-      // Error handled
+      console.error('Failed to toggle schedule:', err);
     }
   };
 
@@ -30,7 +31,7 @@ export function ScheduleList({ schedules, onRefresh }: ScheduleListProps) {
       await schedulerApi.delete(deletingId);
       onRefresh();
     } catch (err) {
-      // Error handled
+      console.error('Failed to delete schedule:', err);
     } finally {
       setDeletingId(null);
     }
@@ -55,7 +56,6 @@ export function ScheduleList({ schedules, onRefresh }: ScheduleListProps) {
             <thead className="bg-gray-800/50 text-gray-400">
               <tr>
                 <th className="px-4 py-3 font-medium">Name</th>
-                <th className="px-4 py-3 font-medium">Cron Start</th>
                 <th className="px-4 py-3 font-medium">Time</th>
                 <th className="px-4 py-3 font-medium">Duration</th>
                 <th className="px-4 py-3 font-medium">Status</th>
@@ -66,8 +66,7 @@ export function ScheduleList({ schedules, onRefresh }: ScheduleListProps) {
               {schedules.map(schedule => (
                 <tr key={schedule.id} className="hover:bg-gray-800/20">
                   <td className="px-4 py-3 font-medium text-white">{schedule.name}</td>
-                  <td className="px-4 py-3 text-gray-300">{schedule.cron_start}</td>
-                  <td className="px-4 py-3 text-gray-300">{schedule.cron_start}</td>
+                  <td className="px-4 py-3 text-gray-300">{parseCron(schedule.cron_start)?.startTime ?? '-'}</td>
                   <td className="px-4 py-3 text-gray-300">{schedule.duration_minutes} min</td>
                   <td className="px-4 py-3">
                     <button
@@ -84,16 +83,16 @@ export function ScheduleList({ schedules, onRefresh }: ScheduleListProps) {
                     </button>
                   </td>
                   <td className="px-4 py-3 text-right space-x-2">
-                    <Button 
-                      variant="ghost" 
-                      size="sm" 
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       onClick={() => { setEditingSchedule(schedule); setIsFormOpen(true); }}
                     >
                       <Edit2 className="h-4 w-4" />
                     </Button>
-                    <Button 
-                      variant="ghost" 
-                      size="sm" 
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       className="text-red-400 hover:text-red-300"
                       onClick={() => setDeletingId(schedule.id)}
                     >
@@ -107,9 +106,9 @@ export function ScheduleList({ schedules, onRefresh }: ScheduleListProps) {
         </div>
       )}
 
-      <ScheduleForm 
-        isOpen={isFormOpen} 
-        onClose={() => setIsFormOpen(false)} 
+      <ScheduleForm
+        isOpen={isFormOpen}
+        onClose={() => setIsFormOpen(false)}
         schedule={editingSchedule}
         onSuccess={() => {
           setIsFormOpen(false);

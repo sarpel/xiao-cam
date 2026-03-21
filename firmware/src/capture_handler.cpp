@@ -4,12 +4,23 @@
 #include <ESPAsyncWebServer.h>
 #include <esp_camera.h>
 
-void capture_register_routes(AsyncWebServer* server) {
-  if (server == nullptr) {
+#include "auth_middleware.h"
+
+void capture_register_routes(AsyncWebServer *server)
+{
+  if (server == nullptr)
+  {
     return;
   }
 
-  server->on("/capture", HTTP_GET, [](AsyncWebServerRequest* request) {
+  server->on("/capture", HTTP_GET, [](AsyncWebServerRequest *request)
+             {
+    char session_token[33];
+    if (!auth::check_authentication(request, session_token, sizeof(session_token))) {
+      auth::send_unauthorized(request);
+      return;
+    }
+
     camera_fb_t* fb = esp_camera_fb_get();
     if (fb == nullptr) {
       request->send(503, "text/plain", "Camera frame unavailable");
@@ -30,8 +41,8 @@ void capture_register_routes(AsyncWebServer* server) {
       delete state;
     });
 
-    AsyncWebServerResponse* response = request->beginResponse(
-        200, "image/jpeg", state->frame->len,
+    AsyncWebServerResponse* response = request->beginChunkedResponse(
+        "image/jpeg",
         [state](uint8_t* buffer, size_t max_len, size_t index) -> size_t {
           if (index >= state->frame->len) {
             if (!state->returned && state->frame != nullptr) {
@@ -55,6 +66,8 @@ void capture_register_routes(AsyncWebServer* server) {
           return to_copy;
         });
     response->addHeader("Content-Type", "image/jpeg");
-    request->send(response);
-  });
+    if (session_token[0] != '\0') {
+      auth::add_session_cookie(response, session_token);
+    }
+    request->send(response); });
 }
